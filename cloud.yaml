@@ -63,6 +63,10 @@ catalog-items:
       version_status: draft
       resource_url: https://openapi-mcp.s3.us-east-1.amazonaws.com/cloudformation/${Git.Version}/agentcore-runtime.yaml
       resource_params:
+        build:
+        - ParameterKey: ContainerImageUri
+          ParameterValue: 951157235292.dkr.ecr.us-east-1.amazonaws.com/solodev/openapi-mcp:${Git.Version}
+          UpdateOnUpgrade: true
         features:
           enabled: {}
   agentcore-chat:
@@ -71,5 +75,17 @@ catalog-items:
       version_status: draft
       resource_url: https://openapi-mcp.s3.us-east-1.amazonaws.com/cloudformation/chat/${Git.Version}/cms-agentcore-chat.json
       resource_params:
+        build:
+        - ParameterKey: DeploymentName
+          ParameterValue: ${Deployment.name}
+        - ParameterKey: ContainerImageUri
+          ParameterValue: 951157235292.dkr.ecr.us-east-1.amazonaws.com/solodev/agentcore-chat:${Git.Version}
+          UpdateOnUpgrade: true
+        - ParameterKey: ArtifactBucket
+          ParameterValue: openapi-mcp
+          UpdateOnUpgrade: true
+        - ParameterKey: ArtifactKey
+          ParameterValue: chat/${Git.Version}/gateway.zip
+          UpdateOnUpgrade: true
         features:
           enabled: {}
