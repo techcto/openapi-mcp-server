@@ -57,3 +57,19 @@ catalog-items:
                 source: 951157235292.dkr.ecr.us-east-1.amazonaws.com/solodev/openapi-mcp:${Git.Version}-amd64
                 parameter: CloudImageMcp
                 verify_revision: true
+  agentcore-mcp:
+    version:
+      description: AgentCore MCP ${Git.Version}
+      version_status: draft
+      resource_url: https://openapi-mcp.s3.us-east-1.amazonaws.com/cloudformation/${Git.Version}/agentcore-runtime.yaml
+      resource_params:
+        features:
+          enabled: {}
+  agentcore-chat:
+    version:
+      description: AgentCore Chat ${Git.Version}
+      version_status: draft
+      resource_url: https://openapi-mcp.s3.us-east-1.amazonaws.com/cloudformation/chat/${Git.Version}/cms-agentcore-chat.json
+      resource_params:
+        features:
+          enabled: {}

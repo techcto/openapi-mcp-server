@@ -282,6 +282,9 @@ jobs:
           pathlib.Path('/tmp/agentcore-chat.yaml').write_text(text)
           PY
           aws s3 cp /tmp/agentcore-chat.yaml "s3://openapi-mcp/cloudformation/chat/$RELEASE_VERSION/agentcore-chat.yaml" --acl public-read
+          aws cloudformation get-template-summary --template-url "https://openapi-mcp.s3.us-east-1.amazonaws.com/cloudformation/chat/$RELEASE_VERSION/agentcore-chat.yaml" > /tmp/chat-summary.json
+          python3 devops/render-cms-chat-template.py /tmp/chat-summary.json "https://openapi-mcp.s3.us-east-1.amazonaws.com/cloudformation/chat/$RELEASE_VERSION/agentcore-chat.yaml" /tmp/cms-agentcore-chat.json
+          aws s3 cp /tmp/cms-agentcore-chat.json "s3://openapi-mcp/cloudformation/chat/$RELEASE_VERSION/cms-agentcore-chat.json" --acl public-read
           aws s3 cp devops/cloudformation/agentcore-observability.yaml "s3://openapi-mcp/cloudformation/observability/$RELEASE_VERSION/agentcore-observability.yaml" --acl public-read
 
   marketplace-mcp:
