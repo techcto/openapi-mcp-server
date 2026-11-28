@@ -12,7 +12,8 @@ test('Chat Lambda invocation is restricted to the account and its widget API', (
   assert.match(template, /\$\{ChatApi.ApiEndpoint\}\/api/);
 });
 
-test('MCP provisioning Lambda has no public invocation grant or function URL', () => {
+test('MCP native runtime has no provisioning Lambda or public invocation grant', () => {
   const template = readFileSync(new URL('../../../devops/cloudformation/agentcore-runtime.yaml', import.meta.url), 'utf8');
-  assert.doesNotMatch(template, /AWS::Lambda::Url|AWS::Lambda::Permission/);
+  assert.doesNotMatch(template, /AWS::Lambda::|Custom::AgentCoreRuntime/);
+  assert.match(template, /Type: AWS::BedrockAgentCore::Runtime/);
 });

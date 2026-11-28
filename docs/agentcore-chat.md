@@ -143,8 +143,8 @@ Both AgentCore Chat and OpenAPI MCP accept the same network inputs:
 `NetworkMode=VPC`, `VpcId`, `RuntimeSubnets`, optional `CmsSecurityGroupId`, and
 `CmsPort` (443 by default). Portal discovers compatible settings from the owned
 CMS/AppHub CloudFormation stack and preselects them in the AWS launch form.
-The customer still reviews the change set and supplies API authentication in
-secret fields. Credentials never belong in launch URLs.
+Initial installs use CreateStack directly after configuration. Later updates
+use reviewed change sets. CMS API authentication is supplied in secret fields. Credentials never belong in launch URLs.
 
 With `VpcId`, the agent stack creates its own runtime security group. When a CMS
 listener security group is supplied, the agent stack also owns a single ingress

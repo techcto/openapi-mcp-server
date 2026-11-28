@@ -70,7 +70,8 @@ upstream API credential in a website widget or client-side JavaScript.
 4. Ensure private networking has routes/DNS/TLS to the API and access to ECR, S3,
    CloudWatch and required AWS services through NAT or service endpoints. See
    [AWS VPC configuration](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/agentcore-vpc.html).
-5. Launch the stack and wait for **CREATE_COMPLETE**. Record `RuntimeArn`, `Region`
+5. Use a short unique stack name, such as `mcp-pro1` (at most 32 characters),
+   launch the stack and wait for **CREATE_COMPLETE**. Record `RuntimeArn`, `Region`
    and the invoker credentials from Outputs. Keep credentials in server-side
    connection settings or your secret manager.
 
@@ -172,3 +173,16 @@ image while preserving API, secret and network settings. For EKS, apply the
 matching manifest through your normal Kubernetes deployment process. Delete the
 application stack or EKS workload to remove it; do not delete a shared AppHub,
 VPC, CMS or separately managed secrets to remove one MCP connection.
+
+### Native runtime lifecycle and multiple installs
+
+AgentCore MCP and Chat use `AWS::BedrockAgentCore::Runtime` directly. Initial
+installs use CreateStack; later updates use reviewed UPDATE change sets. There
+is no provisioning Lambda or custom service-linked-role lookup. AWS creates or
+reuses its account-wide service-linked roles. Per-install application roles use
+stack-derived names, including the Region for account-global IAM names, and
+resources carry `SolodevStack` tags.
+
+If updating an older MCP stack which used `Custom::AgentCoreRuntime`, review the
+runtime replacement and reconnect the new runtime output before retiring the
+old installation. The new template does not import an existing custom runtime.

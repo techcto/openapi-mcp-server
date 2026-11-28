@@ -18,7 +18,7 @@ PRODUCT=agentcore-mcp
 STACK_NAME=my-openapi-mcp
 AWS_REGION=us-east-1
 AWS_PROFILE=my-aws-profile
-RELEASE_VERSION=0.1.18
+RELEASE_VERSION=0.1.19
 IMAGE_SOURCE=marketplace
 CFT_PARAMETERS_FILE=.cft-parameters.json
 ```
@@ -83,7 +83,7 @@ Chat and VPC configuration.
 ```bash
 bash cmd.sh install
 # Or select an explicit published version:
-bash cmd.sh install 0.1.18
+bash cmd.sh install 0.1.19
 ```
 
 Installation calls **CreateStack directly**. It starts deploying without a
@@ -101,7 +101,7 @@ outputs in your AWS console or secret manager.
 ## Update after a release tag
 
 ```bash
-bash cmd.sh update 0.1.18
+bash cmd.sh update 0.1.19
 ```
 
 Use a version whose images/artifacts are published and accessible to the account.
@@ -114,7 +114,7 @@ and gateway on the same release.
 For separate planning and execution:
 
 ```bash
-bash cmd.sh plan 0.1.18
+bash cmd.sh plan 0.1.19
 bash cmd.sh apply 'arn:aws:cloudformation:us-east-1:123456789012:changeSet/NAME/ID'
 ```
 
@@ -130,7 +130,7 @@ Manage those through Portal, preserving the parent and its nested runtime.
 
 Use a separate ignored `.env.observability` file with
 `PRODUCT=agentcore-observability`, `STACK_NAME=agentcore-observability`, the target
-`AWS_PROFILE`/`AWS_REGION`, and `RELEASE_VERSION=0.1.18`. No CMS credential or image
+`AWS_PROFILE`/`AWS_REGION`, and `RELEASE_VERSION=0.1.19`. No CMS credential or image
 parameter is required. Run `ENV_FILE=.env.observability bash cmd.sh install` once
 per account and Region, only when Transaction Search is not already enabled.
 This stack is shared by all Chat runtimes. Keep it when removing individual chats.
