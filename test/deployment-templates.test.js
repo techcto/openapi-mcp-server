@@ -52,7 +52,7 @@ test('CMS product owns its credentials and reuses the generic AppHub runtime',()
 test('CMS catalog product consumes the independently released MCP image',()=>{
  const products=yaml.load(read('cloud.yaml'))['catalog-items'];
  const params=products['cms-mcp-serverless'].version.resource_params;
- assert.deepEqual(Object.keys(products),['openapi-mcp','cms-mcp-serverless']);
+ assert.deepEqual(Object.keys(products),['openapi-mcp','cms-mcp-serverless','agentcore-mcp','agentcore-chat']);
  assert.match(params.distribution.cloud.images.mcp.source,/solodev\/openapi-mcp:\$\{Git.Version\}-amd64$/);
  assert.equal(params.distribution.cloud.images.mcp.verify_revision,true);
  assert.equal(params.build.find(p=>p.ParameterKey==='CloudImageMcp').ParameterValue,params.distribution.cloud.images.mcp.source);
