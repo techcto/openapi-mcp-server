@@ -253,7 +253,8 @@ Resources:
     Type: AWS::Lambda::Function
     Properties:
       Tags:
-        SolodevStack: !If [NamedDeployment, !Ref DeploymentName, !Ref AWS::StackName]
+        - Key: SolodevStack
+          Value: !If [NamedDeployment, !Ref DeploymentName, !Ref AWS::StackName]
       FunctionName: !If [NamedDeployment, !Sub '${DeploymentName}-api', !Ref AWS::NoValue]
       Runtime: nodejs22.x
       Handler: gateway.handler
