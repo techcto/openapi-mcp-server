@@ -1,0 +1,26 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Shared AgentCore observability. Install once per AWS account and Region, before launching instrumented Chat runtimes.
+Parameters:
+  IndexingPercentage:
+    Type: Number
+    Default: 100
+    MinValue: 0
+    MaxValue: 100
+    Description: Percentage of received spans indexed for search. Trace ingestion and indexing incur CloudWatch charges.
+Resources:
+  TraceDeliveryPolicy:
+    Type: AWS::Logs::ResourcePolicy
+    Properties:
+      PolicyName: !Sub '${AWS::StackName}-xray'
+      PolicyDocument: !Sub |
+        {"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"xray.amazonaws.com"},"Action":"logs:PutLogEvents","Resource":["arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:aws/spans:*","arn:${AWS::Partition}:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/application-signals/data:*"],"Condition":{"ArnLike":{"aws:SourceArn":"arn:${AWS::Partition}:xray:${AWS::Region}:${AWS::AccountId}:*"},"StringEquals":{"aws:SourceAccount":"${AWS::AccountId}"}}}]}
+  TransactionSearch:
+    Type: AWS::XRay::TransactionSearchConfig
+    DependsOn: TraceDeliveryPolicy
+    Properties:
+      IndexingPercentage: !Ref IndexingPercentage
+Outputs:
+  Region:
+    Value: !Ref AWS::Region
+  Account:
+    Value: !Ref AWS::AccountId

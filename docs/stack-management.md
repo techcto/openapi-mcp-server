@@ -18,13 +18,13 @@ PRODUCT=agentcore-mcp
 STACK_NAME=my-openapi-mcp
 AWS_REGION=us-east-1
 AWS_PROFILE=my-aws-profile
-RELEASE_VERSION=0.1.14
+RELEASE_VERSION=0.1.18
 IMAGE_SOURCE=marketplace
 CFT_PARAMETERS_FILE=.cft-parameters.json
 ```
 
 - `STACK_NAME` is the exact CloudFormation stack to install or manage.
-- `PRODUCT` is `agentcore-mcp` or `agentcore-chat`.
+- `PRODUCT` is `agentcore-mcp`, `agentcore-chat` or `agentcore-observability`.
 - `AWS_PROFILE` selects an existing AWS CLI profile. Leave it unset to use the
   normal credential chain, including CloudShell or workload role credentials.
 - `RELEASE_VERSION` selects the published, immutable release to install/update.
@@ -83,7 +83,7 @@ Chat and VPC configuration.
 ```bash
 bash cmd.sh install
 # Or select an explicit published version:
-bash cmd.sh install 0.1.14
+bash cmd.sh install 0.1.18
 ```
 
 Installation calls **CreateStack directly**. It starts deploying without a
@@ -101,20 +101,20 @@ outputs in your AWS console or secret manager.
 ## Update after a release tag
 
 ```bash
-bash cmd.sh update 0.1.15
+bash cmd.sh update 0.1.18
 ```
 
 Use a version whose images/artifacts are published and accessible to the account.
 The helper creates an **UPDATE change set**, displays the affected resources and
-asks before execution. It keeps the deployed template and uses previous values
-for the other parameters, including credentials and networking. Only the image tag
-and, for Chat, `ArtifactKey=chat/<version>/gateway.zip` change. This keeps the Chat
-container and gateway on the same release.
+asks before execution. It applies the selected release's published template and
+uses previous values for credentials and networking. It also updates the image
+tag and, for Chat, `ArtifactKey=chat/<version>/gateway.zip`, keeping the runtime
+and gateway on the same release.
 
 For separate planning and execution:
 
 ```bash
-bash cmd.sh plan 0.1.15
+bash cmd.sh plan 0.1.18
 bash cmd.sh apply 'arn:aws:cloudformation:us-east-1:123456789012:changeSet/NAME/ID'
 ```
 
@@ -122,8 +122,20 @@ Use the exact ARN printed by `plan`. In a non-interactive shell, `update` only
 prints the plan; run `apply` after reviewing it. Monitor completion with `status`
 and `events`.
 
-These commands perform version updates. Template/resource changes still use the
-normal CloudFormation template update lifecycle. If an older Portal deployment
-wraps the product in a parent stack without `ContainerImageUri`, manage that
-installation through Portal or its owning template; do not replace the parent
-with an unrelated product template.
+Review template resource changes as well as version changes before applying.
+Portal deployments wrap Chat in a parent stack which owns its CMS secret.
+Manage those through Portal, preserving the parent and its nested runtime.
+
+### Shared account observability
+
+Use a separate ignored `.env.observability` file with
+`PRODUCT=agentcore-observability`, `STACK_NAME=agentcore-observability`, the target
+`AWS_PROFILE`/`AWS_REGION`, and `RELEASE_VERSION=0.1.18`. No CMS credential or image
+parameter is required. Run `ENV_FILE=.env.observability bash cmd.sh install` once
+per account and Region, only when Transaction Search is not already enabled.
+This stack is shared by all Chat runtimes. Keep it when removing individual chats.
+Use `plan` and `apply` for later reviewed configuration/template updates.
+
+Runtime updates now apply the release's published template as well as its image
+and gateway version, preserving previous parameter values. The helper refuses
+to replace a Portal parent template; update those deployments through Portal.

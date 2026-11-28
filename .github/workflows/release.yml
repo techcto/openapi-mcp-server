@@ -221,7 +221,11 @@ jobs:
           node --test test/agentcore-vpc.test.js
           npm ci --ignore-scripts --prefix products/chat
           node --test products/chat/test/*.test.mjs
-          cd products/chat
+          npm ci --ignore-scripts --omit=dev --prefix products/chat/gateway
+          mkdir -p /tmp/chat-gateway
+          cp products/chat/gateway.mjs products/chat/gateway/package.json /tmp/chat-gateway/
+          cp -R products/chat/gateway/node_modules /tmp/chat-gateway/node_modules
+          cd /tmp/chat-gateway
           zip -q -r /tmp/chat-gateway.zip gateway.mjs package.json node_modules
       - uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -278,6 +282,7 @@ jobs:
           pathlib.Path('/tmp/agentcore-chat.yaml').write_text(text)
           PY
           aws s3 cp /tmp/agentcore-chat.yaml "s3://openapi-mcp/cloudformation/chat/$RELEASE_VERSION/agentcore-chat.yaml" --acl public-read
+          aws s3 cp devops/cloudformation/agentcore-observability.yaml "s3://openapi-mcp/cloudformation/observability/$RELEASE_VERSION/agentcore-observability.yaml" --acl public-read
 
   marketplace-mcp:
     needs: [publish-mcp, package-zip]

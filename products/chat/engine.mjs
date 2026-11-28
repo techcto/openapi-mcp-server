@@ -1,3 +1,4 @@
+import { traceMcp } from './telemetry.mjs';
 import { McpHttpTransportService } from './mcp-transport.mjs';
 const RESERVED_ARGUMENTS = new Set(['bearerToken', 'headers', 'authorization', 'auth_token']);
 function modelSchema(schema) {
@@ -17,7 +18,7 @@ export class McpClient {
     this.url = url; this.token = token; this.allowedTools = allowedTools; this.allowWrites = allowWrites;
   }
   async call(method, params) {
-    return McpHttpTransportService.call({ url: this.url, authorization: this.token ? `Bearer ${this.token}` : '', method, params });
+    return traceMcp(method, params, () => McpHttpTransportService.call({ url: this.url, authorization: this.token ? `Bearer ${this.token}` : '', method, params }));
   }
   async tools() {
     if (!this.url) return [];

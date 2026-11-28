@@ -153,6 +153,7 @@ Resources:
             Action: sts:AssumeRole
             Condition:
               StringEquals: { 'aws:SourceAccount': !Ref 'AWS::AccountId' }
+      ManagedPolicyArns: [!Sub 'arn:${AWS::Partition}:iam::aws:policy/AWSXrayWriteOnlyAccess']
       Policies:
         - PolicyName: ChatRuntime
           PolicyDocument:
@@ -192,6 +193,9 @@ Resources:
           - !Ref AWS::NoValue
       LifecycleConfiguration: {IdleRuntimeSessionTimeout: 3600, MaxLifetime: 14400}
       EnvironmentVariables:
+        AGENT_NAME: !Ref AgentName
+        OTEL_SERVICE_NAME: !Sub '${RuntimeName}.DEFAULT'
+        OTEL_RESOURCE_ATTRIBUTES: 'service.version={RELEASE_VERSION}'
         MODEL_ID: !Ref ModelId
         MCP_URL: !Ref McpUrl
         MCP_CREDENTIAL_SECRET_ARN: !Ref McpCredentialSecretArn
@@ -288,3 +292,6 @@ Outputs:
     Value: !GetAtt Runtime.AgentRuntimeArn
   RuntimeRoleArn:
     Value: !GetAtt RuntimeRole.Arn
+  ObservabilityUrl:
+    Description: AgentCore sessions and traces after enabling Transaction Search in this account and Region.
+    Value: !Sub 'https://${AWS::Region}.console.aws.amazon.com/bedrock-agentcore/agents/${Runtime.AgentRuntimeId}'

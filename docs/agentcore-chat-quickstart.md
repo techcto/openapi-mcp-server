@@ -140,3 +140,27 @@ Update the existing CloudFormation stack with a matching release template, image
 and gateway artifact. Preserve your network, secret ARN and authentication values.
 Delete the application stack to remove its runtime and gateway. A separately
 managed MCP credential secret and your CMS/VPC remain owned by their original stacks.
+
+## Observability
+
+Before the first Chat deployment, enable CloudWatch Transaction Search once in
+its AWS account and Region. If it is already enabled, keep that existing setup.
+Otherwise launch the shared [observability CloudFormation template](https://openapi-mcp.s3.us-east-1.amazonaws.com/cloudformation/observability/0.1.18/agentcore-observability.yaml)
+as a separate permanent stack. Do not create a copy inside each Chat stack.
+The template defaults to indexing 100% of spans; adjust `IndexingPercentage` for
+production traffic and review CloudWatch ingestion/indexing charges.
+
+Chat launches and release updates install the instrumented container and its
+X-Ray write permissions. AgentCore supplies the regional trace export settings.
+Conversation, model and MCP tool spans include session IDs, timing, token counts
+and error status. Custom telemetry excludes prompts, replies and credentials.
+Application output goes to the runtime's normal CloudWatch log group; there is
+no local log file. Send a new chat message, then open the stack's
+`ObservabilityUrl` output and select the recent time range. Earlier requests
+cannot be traced retroactively. Insights and evaluations are separate opt-ins.
+
+For Portal installs, Cloud obtains the website-scoped CMS MCP credential before
+creating the stack. A `NoEcho` parameter supplies it to a CloudFormation-owned
+Secrets Manager secret; only its ARN is passed to the nested runtime. For manual
+installs, create that secret first and supply `McpCredentialSecretArn` at launch.
+CMS provider activation then connects the resulting Chat API to the website.

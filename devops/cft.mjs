@@ -13,7 +13,7 @@ const help = `Usage: bash cmd.sh COMMAND [VERSION or CHANGE_SET_ARN]
 
 Reads .env (or ENV_FILE); exported variables take precedence. Requires Node 22+
 and AWS CLI v2. Set STACK_NAME, AWS_REGION, AWS_PROFILE and RELEASE_VERSION.
-PRODUCT selects agentcore-mcp or agentcore-chat. IMAGE_SOURCE selects marketplace
+PRODUCT selects agentcore-mcp, agentcore-chat or agentcore-observability. IMAGE_SOURCE selects marketplace
 or seller. CFT_PARAMETERS_FILE names the initial parameter JSON object.
 
   install [VERSION]    Create a new stack directly, without a change-set review
@@ -25,8 +25,8 @@ or seller. CFT_PARAMETERS_FILE names the initial parameter JSON object.
   outputs             Show non-secret connection outputs
   help                Show these instructions
 
-Updates retain the deployed template and other parameters, including credentials
-and networking. They change ContainerImageUri and Chat's versioned ArtifactKey.
+Updates use the selected release's template and preserve existing credentials
+and networking. Runtime updates change the image and Chat's versioned gateway.
 No command builds images, pushes tags or submits to Marketplace.
 See docs/stack-management.md for .env and parameter examples.`;
 const fail = message => { throw new Error(message); };
@@ -47,6 +47,7 @@ function aws(...args) {
   }
 }
 function templateUrl(product, release) {
+  if (product === 'agentcore-observability') return `https://openapi-mcp.s3.us-east-1.amazonaws.com/cloudformation/observability/${release}/agentcore-observability.yaml`;
   const source = process.env.IMAGE_SOURCE || 'marketplace';
   if (!['marketplace', 'seller'].includes(source)) fail('IMAGE_SOURCE must be marketplace or seller.');
   const suffix = source === 'marketplace' ? '-marketplace' : '';
@@ -73,7 +74,7 @@ async function main() {
   try {
     if (command === 'install') {
       const product = process.env.PRODUCT || 'agentcore-mcp';
-      if (!['agentcore-mcp', 'agentcore-chat'].includes(product)) fail('PRODUCT must be agentcore-mcp or agentcore-chat.');
+      if (!['agentcore-mcp', 'agentcore-chat', 'agentcore-observability'].includes(product)) fail('PRODUCT must be agentcore-mcp, agentcore-chat or agentcore-observability.');
       const release = version(argument);
       let values = {};
       if (process.env.CFT_PARAMETERS_FILE) {
@@ -97,15 +98,18 @@ async function main() {
     } else {
       const release = version(argument);
       const image = stack.Parameters?.find(p => p.ParameterKey === 'ContainerImageUri');
-      if (!image) fail('This stack does not expose ContainerImageUri. Select the product stack that owns the runtime image.');
-      if (!/\/solodev\/(openapi-mcp|agentcore-chat):[^@/]+$/.test(image.ParameterValue)) fail('The selected stack does not use an MCP/Chat release image.');
-      const imageUri = image.ParameterValue.replace(/:[^/:]+$/, ':' + release + (image.ParameterValue.endsWith('-amd64') ? '-amd64' : ''));
-      const parameters = stack.Parameters.map(p => p.ParameterKey === 'ContainerImageUri'
+      const product = process.env.PRODUCT || (image?.ParameterValue.includes('/agentcore-chat:') ? 'agentcore-chat' : 'agentcore-mcp');
+      const summary = aws('cloudformation', 'get-template-summary', '--stack-name', stack.StackId);
+      if (summary.ResourceTypes?.includes('AWS::CloudFormation::Stack')) fail('This is a parent deployment. Update it through Portal, which owns its nested stack and CMS secret.');
+      if (!image && product !== 'agentcore-observability') fail('This stack does not expose ContainerImageUri.');
+      if (image && !/\/solodev\/(openapi-mcp|agentcore-chat):[^@/]+$/.test(image.ParameterValue)) fail('The selected stack does not use an MCP/Chat release image.');
+      const imageUri = image?.ParameterValue.replace(/:[^/:]+$/, ':' + release + (image.ParameterValue.endsWith('-amd64') ? '-amd64' : ''));
+      const parameters = (stack.Parameters || []).map(p => p.ParameterKey === 'ContainerImageUri'
         ? { ParameterKey: p.ParameterKey, ParameterValue: imageUri }
-        : p.ParameterKey === 'ArtifactKey' && imageUri.includes('/agentcore-chat:')
+        : p.ParameterKey === 'ArtifactKey' && imageUri?.includes('/agentcore-chat:')
           ? { ParameterKey: p.ParameterKey, ParameterValue: `chat/${release}/gateway.zip` }
           : { ParameterKey: p.ParameterKey, UsePreviousValue: true });
-      const result = aws('cloudformation', 'create-change-set', '--stack-name', stack.StackId, '--change-set-name', `release-${release.replaceAll('.', '-')}-${Date.now()}`, '--change-set-type', 'UPDATE', '--use-previous-template', '--capabilities', ...(stack.Capabilities || ['CAPABILITY_NAMED_IAM']), '--parameters', saveParameters(parameters));
+      const result = aws('cloudformation', 'create-change-set', '--stack-name', stack.StackId, '--change-set-name', `release-${release.replaceAll('.', '-')}-${Date.now()}`, '--change-set-type', 'UPDATE', '--template-url', templateUrl(product, release), '--capabilities', ...(stack.Capabilities || ['CAPABILITY_NAMED_IAM']), '--parameters', saveParameters(parameters));
       try { aws('cloudformation', 'wait', 'change-set-create-complete', '--stack-name', stack.StackId, '--change-set-name', result.Id); }
       catch { showPlan(aws('cloudformation', 'describe-change-set', '--stack-name', stack.StackId, '--change-set-name', result.Id)); process.exitCode = 1; return; }
       changeSet = aws('cloudformation', 'describe-change-set', '--stack-name', stack.StackId, '--change-set-name', result.Id);

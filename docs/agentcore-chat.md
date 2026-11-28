@@ -159,3 +159,8 @@ Logs and model calls need their AWS endpoints or NAT. The stack does not create
 NAT gateways or chargeable interface endpoints implicitly. For Regions other
 than us-east-1, supply a same-Region ECR image. Shared Solodev hosting does not
 expose its hosting VPC to a customer's account; use its authenticated public API.
+
+Observability setup and session/model/tool tracing are documented in the
+[Chat quick start](agentcore-chat-quickstart.md#observability). The runtime uses
+the AWS OpenTelemetry distribution with patched upstream SDK/instrumentation
+dependencies pinned in its lockfile. The Lambda gateway is packaged separately.
