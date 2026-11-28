@@ -144,16 +144,19 @@ managed MCP credential secret and your CMS/VPC remain owned by their original st
 
 ## Observability
 
-Set `EnableObservability=true` during the first Chat launch in an account and
-Region to create the optional observability substack. It enables CloudWatch
-Transaction Search. If tracing is already enabled, leave the flag false; all
-Chat runtimes share that account-level setting. There is no custom existence
-checker and no separate installation step. Removing the owning substack disables
-account-wide trace search, so keep it while other runtimes use it.
+For a Solodev-connected AWS account, set `EnableAgentCoreTracing=true` on the
+Solodev access stack once per account and Region. This enables shared CloudWatch
+Transaction Search outside the Chat and MCP product stacks. Leave the flag false
+if another stack already manages Transaction Search. The access stack retains
+these shared resources if the AWS connection is deleted.
 
-The nested template indexes 100% of spans by default. Review CloudWatch ingestion
-and indexing charges for production traffic. Advanced installations can instead
-manage the published observability template as a separate permanent stack.
+For standalone installations, manage the published observability template as a
+separate account-level stack. It indexes 100% of spans by default; review
+CloudWatch ingestion and indexing charges for production traffic.
+
+If an older Chat stack owns an `Observability` substack, keep that shared setup
+until its ownership has been migrated. Do not remove that child or enable a
+second owner while other runtimes depend on it.
 
 Chat launches and release updates install the instrumented container and its
 X-Ray write permissions. AgentCore supplies the regional trace export settings.

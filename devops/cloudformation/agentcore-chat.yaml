@@ -6,11 +6,6 @@ Parameters:
     Default: ''
     AllowedPattern: '^$|^[a-zA-Z][a-zA-Z0-9-]{2,31}$'
     Description: Short root stack name for resource names and tags when this template is nested. Leave empty for existing deployments.
-  EnableObservability:
-    Type: String
-    Default: 'false'
-    AllowedValues: ['true', 'false']
-    Description: Create the account-wide Transaction Search substack. Enable only once per account and Region; leave false if already enabled. Removing this substack disables account-wide trace search.
   RuntimeName:
     Type: String
     Default: ''
@@ -123,19 +118,10 @@ Rules:
 Conditions:
   NamedDeployment: !Not [!Equals [!Ref DeploymentName, '']]
   NamedRuntime: !Not [!Equals [!Ref RuntimeName, '']]
-  CreateObservability: !Equals [!Ref EnableObservability, 'true']
   CreateRuntimeGroup: !And [!Condition PrivateRuntime, !Not [!Equals [!Ref VpcId, '']]]
   ConnectCmsGroup: !And [!Condition CreateRuntimeGroup, !Not [!Equals [!Ref CmsSecurityGroupId, '']]]
   PrivateRuntime: !Equals [!Ref NetworkMode, VPC]
 Resources:
-  Observability:
-    Type: AWS::CloudFormation::Stack
-    Condition: CreateObservability
-    Properties:
-      Tags:
-        - Key: SolodevStack
-          Value: !If [NamedDeployment, !Ref DeploymentName, !Ref AWS::StackName]
-      TemplateURL: 'https://openapi-mcp.s3.us-east-1.amazonaws.com/cloudformation/observability/{RELEASE_VERSION}/agentcore-observability.yaml'
   AgentCoreSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Condition: CreateRuntimeGroup
