@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 
 const context = new AsyncLocalStorage();
 export const runWithCmsPolicy = (policy, callback) => context.run(policy, callback);
+export const cmsAllowsAgent = () => !context.getStore() || context.getStore().enabled;
 export const cmsAllowsTool = name => {
   const policy = context.getStore();
   return !policy || (policy.enabled && policy.tools.has(name));

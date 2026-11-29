@@ -3,7 +3,7 @@
 **Turn your APIs into agent tools. Bring your website content into AI chat.**
 
 Two AWS Marketplace products, built for Amazon Bedrock AgentCore and deployed in
-your AWS account. **OpenAPI MCP** turns an API specification into callable tools.
+your AWS account. **OpenAPI MCP** turns an API specification into callable tools and optionally runs a backend Bedrock agent against them.
 **AgentCore Chat** runs the model and tool loop that answers questions using your
 live MCP content. Use either product on its own, or connect them together.
 
@@ -23,6 +23,7 @@ call. Connect a CMS, business application or internal API without building a
 custom MCP adapter.</p>
 <ul>
 <li>Generated API discovery and execution tools</li>
+<li>Optional backend agent mode for CMS authoring jobs</li>
 <li>Public or VPC access to your target API</li>
 <li>AgentCore, private ECS/Fargate, AppHub and EKS delivery options</li>
 </ul>

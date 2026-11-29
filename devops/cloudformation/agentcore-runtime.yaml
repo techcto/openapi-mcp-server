@@ -33,6 +33,16 @@ Metadata:
 
 Parameters:
 
+  EnableAgentMode:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: Enable the backend run-agent tool with Bedrock model usage billed to this AWS account.
+  AgentModelId:
+    Type: String
+    Default: us.amazon.nova-2-lite-v1:0
+    Description: Bedrock model or inference profile used by backend agent mode.
+
   # ── Container image ────────────────────────────────────────────────────────
   ContainerImageUri:
     Type: String
@@ -122,6 +132,7 @@ Rules:
       - Assert: !Or [!Not [!Equals [!Ref VpcId, '']], !Not [!Contains [!Ref RuntimeSecurityGroups, '']]]
         AssertDescription: VPC mode requires a CMS VPC ID or existing runtime security groups.
 Conditions:
+  AgentModeEnabled: !Equals [!Ref EnableAgentMode, 'true']
   PrivateRuntime: !Equals [!Ref NetworkMode, VPC]
   CreateRuntimeGroup: !And [!Condition PrivateRuntime, !Not [!Equals [!Ref VpcId, '']]]
   ConnectCmsGroup: !And [!Condition CreateRuntimeGroup, !Not [!Equals [!Ref CmsSecurityGroupId, '']]]
@@ -196,6 +207,15 @@ Resources:
                 Action:
                   - ecr:GetAuthorizationToken
                 Resource: '*'
+              - !If
+                - AgentModeEnabled
+                - Sid: BackendAgentModel
+                  Effect: Allow
+                  Action: bedrock:InvokeModel
+                  Resource:
+                    - !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/*'
+                    - !Sub 'arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:inference-profile/*'
+                - !Ref AWS::NoValue
               - Sid: CloudWatchLogs
                 Effect: Allow
                 Action:
@@ -254,6 +274,8 @@ Resources:
             SecurityGroups: !If [CreateRuntimeGroup, [!Ref AgentCoreSecurityGroup], !Ref RuntimeSecurityGroups]
           - !Ref AWS::NoValue
       EnvironmentVariables:
+        ENABLE_AGENT_MODE: !Ref EnableAgentMode
+        AGENT_MODEL_ID: !Ref AgentModelId
         OTEL_SERVICE_NAME: !Join ['', [!Join ['_', !Split ['-', !Ref AWS::StackName]], '.DEFAULT']]
         OTEL_RESOURCE_ATTRIBUTES: 'service.version={RELEASE_VERSION}'
         OTEL_NODE_ENABLED_INSTRUMENTATIONS: http
@@ -268,6 +290,9 @@ Resources:
         REQUIRE_AUTH: !If [HasMcpAuthToken, 'true', 'false']
 
 Outputs:
+  AgentModeEnabled:
+    Value: !Ref EnableAgentMode
+    Description: Whether this MCP runtime exposes the backend run-agent tool.
   RuntimeNetworkMode:
     Value: !Ref NetworkMode
   RuntimeSecurityGroupId:

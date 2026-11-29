@@ -36,6 +36,7 @@ RUN apk add --no-cache --upgrade "zlib>=1.4-r0" && \
 
 # Copy necessary files from builder stage with proper ownership
 COPY --from=builder --chown=mcpserver:nodejs /app/src ./src/
+COPY --from=builder --chown=mcpserver:nodejs /app/products/chat/engine.mjs /app/products/chat/mcp-transport.mjs /app/products/chat/telemetry.mjs ./products/chat/
 COPY --from=builder --chown=mcpserver:nodejs /app/package*.json ./
 COPY --from=builder --chown=mcpserver:nodejs /app/samples ./samples/
 

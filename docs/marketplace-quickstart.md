@@ -1,8 +1,9 @@
 # OpenAPI MCP quick start
 
 Turn an OpenAPI or Swagger document into MCP tools that agents can discover and
-call. Deploy one configuration per target API. This product provides tools; it
-does not run a chat model or install a website widget.
+call. Deploy one configuration per target API. The AgentCore delivery option also
+enables backend agent mode by default, using Bedrock to call those same tools.
+Set `EnableAgentMode=false` for tools only. A website widget belongs to AgentCore Chat.
 
 [Subscribe on AWS Marketplace](https://aws.amazon.com/marketplace/pp/prodview-g3jgkgokncmwi)
 · [AgentCore Chat quick start](agentcore-chat-quickstart.md)
@@ -198,3 +199,31 @@ For a connected AWS account, use **Modify AWS connection → Update role** in Po
 to update the existing access stack and enable account telemetry. Cloud reuses
 Transaction Search already enabled by another stack. Standalone installations
 use the account-level setup in [Observability](agentcore-chat-quickstart.md#observability).
+
+## Backend agent mode
+
+The AgentCore stack defaults `EnableAgentMode=true` and accepts `AgentModelId`.
+One MCP image supplies both tools and the `run-agent` action; no second product
+subscription, runtime or Chat gateway is required. Bedrock model token charges
+apply in addition to runtime and Marketplace charges.
+
+Invoke `run-agent` through the same IAM-authenticated MCP connection:
+
+```json
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"run-agent","arguments":{"prompt":"List the websites available to this CMS user.","read_only":true}}}
+```
+
+Initialize MCP first. An authoring request additionally sets `read_only=false`
+and `activated=true`. It still uses the configured API user and approved tools.
+The action returns final text and `structuredContent.usage` input/output token
+totals. The bounded invocation is synchronous; it does not expose job polling or
+cancellation. It cannot recursively create more agent jobs.
+
+CMS Jobs connects using the stack outputs and reuses its own workspace/run
+records. Portal records whether `AgentModeEnabled` is true when connecting.
+Choose that MCP connection on a CMS agent workspace and use Jobs to create a
+new draft page in a test website. Keep publication as an explicit separate action.
+
+The older CMS-repository Python agent is retired for new installations. Existing
+stacks are not automatically deleted; verify the consolidated installation before
+removing an old stack.
