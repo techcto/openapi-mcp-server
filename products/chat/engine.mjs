@@ -46,7 +46,7 @@ export async function runAgent({ prompt, history = [], type = 'chat', activated 
   const toolConfig = tools.length ? { tools: tools.map(tool => ({ toolSpec: { name: tool.name, description: String(tool.description || tool.name).slice(0, 2000), inputSchema: { json: tool.inputSchema || { type: 'object', properties: {} } } } })) } : undefined;
   const usage = { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
   for (let turn = 0; turn <= maxTurns; turn++) {
-    const response = await converse({ modelId, system: [{ text: instruction }], messages, inferenceConfig: { maxTokens: 4096, temperature: 0.2 }, ...(toolConfig && turn < maxTurns ? { toolConfig } : {}) });
+    const response = await converse({ modelId, system: [{ text: instruction }], messages, inferenceConfig: { maxTokens: 4096, temperature: 0.2 }, ...(toolConfig ? { toolConfig } : {}) });
     for (const key of Object.keys(usage)) {
       const value = response.usage?.[key];
       if (Number.isSafeInteger(value) && value >= 0) usage[key] += value;
