@@ -1,6 +1,10 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: OpenAPI MCP for one API on an existing AppHub ECS/Fargate cluster and HTTPS listener.
 Parameters:
+  CredentialRevision:
+    Type: String
+    Default: initial
+    Description: Change when rotating credentials so ECS reloads the updated secrets.
   CloudImageMcp:
     Type: String
     Description: Version-pinned subscribed Marketplace image URI; use the image supplied by your delivery option.
@@ -195,6 +199,9 @@ Resources:
     Type: AWS::ECS::Service
     DependsOn: ListenerRule
     Properties:
+      ForceNewDeployment:
+        EnableForceNewDeployment: true
+        ForceNewDeploymentNonce: !Ref CredentialRevision
       Cluster: !Ref Cluster
       TaskDefinition: !Ref TaskDefinition
       LaunchType: FARGATE

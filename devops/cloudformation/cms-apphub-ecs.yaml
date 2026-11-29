@@ -47,6 +47,10 @@ Parameters:
     Default: ''
     Description: Legacy parameter retained for upgrade compatibility; CMS provider settings control the enabled tools.
   DesiredCount: {Type: Number, Default: 1, MinValue: 1, MaxValue: 10}
+  CredentialRevision:
+    Type: String
+    Default: initial
+    Description: Change when rotating credentials so ECS reloads the updated secrets.
 Resources:
   CmsApiCredential:
     Type: AWS::SecretsManager::Secret
@@ -80,6 +84,7 @@ Resources:
         CmsPolicyUrl: !Sub '${CmsBaseUrl}/mcp/info'
         AssignPublicIp: !Ref AssignPublicIp
         DesiredCount: !Ref DesiredCount
+        CredentialRevision: !Ref CredentialRevision
 Outputs:
   McpUrl: {Value: !GetAtt Runtime.Outputs.McpUrl}
   HealthUrl: {Value: !GetAtt Runtime.Outputs.HealthUrl}
