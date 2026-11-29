@@ -1,4 +1,5 @@
 // wrapTool.js
+import { traceTool } from '../utils/telemetry.js';
 import { z } from "zod";
 
 /**
@@ -14,6 +15,6 @@ export function wrapTool({ name, description, schema, handler }) {
     name,
     description,
     schema,
-    handler,
+    handler: args => traceTool(name, () => handler(args)),
   };
 }

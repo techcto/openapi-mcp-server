@@ -332,7 +332,7 @@ export async function registerActions(server, loadSchema, toolMap = new Map(), c
           bearerToken: finalBearerToken,
           headers
         });
-        return { content: [{ type: "text", text: toYaml(result) }] };
+        return { content: [{ type: "text", text: toYaml(result) }], isError: result.success === false };
       }
     }));
   }
@@ -485,6 +485,7 @@ export async function registerActions(server, loadSchema, toolMap = new Map(), c
 
           return {
             content: [{ type: "text", text: toYaml(result) }],
+            isError: result.success === false,
             _meta: { rawArgs: args }
           };
         }

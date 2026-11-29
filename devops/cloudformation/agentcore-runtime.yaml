@@ -178,6 +178,7 @@ Resources:
               Service:
                 - bedrock-agentcore.amazonaws.com
             Action: sts:AssumeRole
+      ManagedPolicyArns: [!Sub 'arn:${AWS::Partition}:iam::aws:policy/AWSXrayWriteOnlyAccess']
       Policies:
         - PolicyName: OpenApiMcpExecutionPolicy
           PolicyDocument:
@@ -253,6 +254,12 @@ Resources:
             SecurityGroups: !If [CreateRuntimeGroup, [!Ref AgentCoreSecurityGroup], !Ref RuntimeSecurityGroups]
           - !Ref AWS::NoValue
       EnvironmentVariables:
+        OTEL_SERVICE_NAME: !Join ['', [!Join ['_', !Split ['-', !Ref AWS::StackName]], '.DEFAULT']]
+        OTEL_RESOURCE_ATTRIBUTES: 'service.version={RELEASE_VERSION}'
+        OTEL_NODE_ENABLED_INSTRUMENTATIONS: http
+        OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT: 'false'
+        OTEL_LOGS_EXPORTER: none
+        OTEL_METRICS_EXPORTER: none
         OPENAPI_URL: !Ref OpenApiUrl
         API_BASE_URL: !Ref ApiBaseUrl
         OPENAPI_AUTH_TOKEN: !If [HasOpenApiAuthToken, !Ref OpenApiAuthToken, !Ref 'AWS::NoValue']

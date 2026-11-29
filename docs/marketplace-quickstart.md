@@ -186,3 +186,15 @@ resources carry `SolodevStack` tags.
 If updating an older MCP stack which used `Custom::AgentCoreRuntime`, review the
 runtime replacement and reconnect the new runtime output before retiring the
 old installation. The new template does not import an existing custom runtime.
+
+## AgentCore MCP telemetry
+
+The AgentCore MCP container records request and tool spans, durations and failures
+without capturing tool arguments, results or credentials. Update the runtime with
+the matching release template and image to install instrumentation and X-Ray write
+permissions. MCP serves tools; model token usage belongs to the agent calling it.
+
+For a connected AWS account, use **Modify AWS connection → Update role** in Portal
+to update the existing access stack and enable account telemetry. Cloud reuses
+Transaction Search already enabled by another stack. Standalone installations
+use the account-level setup in [Observability](agentcore-chat-quickstart.md#observability).

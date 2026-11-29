@@ -39,7 +39,10 @@
     "js-yaml": "^4.1.0",
     "morgan": "^1.10.0",
     "node-fetch": "^3.3.2",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "@aws/aws-distro-opentelemetry-node-autoinstrumentation": "0.15.0",
+    "@opentelemetry/api": "1.9.1",
+    "@opentelemetry/instrumentation": "0.219.0"
   },
   "devDependencies": {
     "nodemon": "^3.0.1"
@@ -54,5 +57,11 @@
   "bugs": {
     "url": "https://github.com/your-username/openapi-mcp-server/issues"
   },
-  "homepage": "https://github.com/your-username/openapi-mcp-server#readme"
+  "homepage": "https://github.com/your-username/openapi-mcp-server#readme",
+  "overrides": {
+    "@opentelemetry/auto-instrumentations-node": "0.80.0",
+    "@opentelemetry/sdk-node": "0.222.0",
+    "minimatch": "11.0.9",
+    "glob": "14.0.6"
+  }
 }

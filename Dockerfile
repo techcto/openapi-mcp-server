@@ -57,4 +57,4 @@ HEALTHCHECK --interval=30s --timeout=10s --start-period=15s --retries=3 \
   CMD node -e "require('http').get('http://localhost:8000/health', (res) => { process.exit(res.statusCode === 200 ? 0 : 1) }).on('error', () => process.exit(1))"
 
 # Use ENTRYPOINT for better signal handling
-ENTRYPOINT ["node", "src/server.js"]
+ENTRYPOINT ["node", "--experimental-loader=@opentelemetry/instrumentation/hook.mjs", "--import=./src/telemetry-bootstrap.js", "src/server.js"]
