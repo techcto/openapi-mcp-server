@@ -82,19 +82,19 @@ export async function handler(event) {
   if (method !== 'POST' || !match) return respond(404, { error: 'Not found.' });
   try {
     const bytes = event.isBase64Encoded ? Buffer.from(event.body || '', 'base64') : Buffer.from(event.body || '');
-    if (bytes.length > 16384) return respond(413, { error: 'Request is too large.' });
+    if (bytes.length > 65536) return respond(413, { error: 'Request is too large.' });
     const input = JSON.parse(bytes.toString('utf8'));
     if (typeof input.content !== 'string' || !input.content.trim() || input.content.length > 8000) return respond(400, { error: 'Supply a message of 1–8000 characters.' });
     const key = await secret(process.env.SESSION_SECRET_ARN);
     const id = match[1] === 'new' ? randomUUID() : readSession(decodeURIComponent(match[1]), subject, key);
     // The public widget cannot select tools, activate autonomous work, or substitute a runtime.
     const { BedrockAgentCoreClient, InvokeAgentRuntimeCommand } = await import('@aws-sdk/client-bedrock-agentcore');
-    const result = await new BedrockAgentCoreClient({ maxAttempts: 1 }).send(new InvokeAgentRuntimeCommand({ agentRuntimeArn: process.env.RUNTIME_ARN, runtimeSessionId: id, contentType: 'application/json', accept: 'application/json', payload: Buffer.from(JSON.stringify({ prompt: input.content, sessionId: id, type: 'chat' })) }));
+    const result = await new BedrockAgentCoreClient({ maxAttempts: 1 }).send(new InvokeAgentRuntimeCommand({ agentRuntimeArn: process.env.RUNTIME_ARN, runtimeSessionId: id, contentType: 'application/json', accept: 'application/json', payload: Buffer.from(JSON.stringify({ prompt: input.content, sessionId: id, type: 'chat', pageContext: input.page_context_json ? JSON.parse(input.page_context_json) : null })) }));
     let size = 0, chunks = [];
     for await (const chunk of result.response) { size += chunk.length; if (size > 262144) throw new Error('Response too large.'); chunks.push(chunk); }
     const answer = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     if (typeof answer.text !== 'string') throw new Error('Invalid response.');
     const chatId = signSession(id, subject, key);
-    return respond(200, { chat: { id: chatId, name: 'Chat', updated_at: new Date().toISOString() }, message: { id: randomUUID(), role: 'assistant', content: answer.text, chat_id: chatId, model_slug: 'agentcore' } });
+    return respond(200, { chat: { id: chatId, name: 'Chat', updated_at: new Date().toISOString() }, message: { id: randomUUID(), role: 'assistant', content: answer.text, chat_id: chatId, model_slug: 'agentcore', metadata: { ragSources: answer.sources || [] } } });
   } catch { return respond(502, { error: 'The agent could not complete this request. Please start a new conversation or retry.' }); }
 }

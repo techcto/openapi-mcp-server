@@ -32,6 +32,33 @@ Metadata:
       AllowedTools:       { default: Allowed Tools (comma-separated) }
 
 Parameters:
+  McpOAuthIssuer:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^https://[^\s?#]+[^/]$'
+    Description: Existing CMS identity provider issuer. Blank preserves the existing authentication.
+  McpOAuthAudience:
+    Type: String
+    Default: ''
+    Description: Unique audience configured for this MCP connection in the identity provider.
+  McpOAuthSubject:
+    Type: String
+    Default: ''
+    Description: Identity-provider subject of the CMS user authorized to connect.
+  McpOAuthScope:
+    Type: String
+    Default: ''
+    Description: Connection-specific identity-provider scope for MCP client consent.
+
+  EnableAgentMode:
+    Type: String
+    Default: 'true'
+    AllowedValues: ['true', 'false']
+    Description: Enable the backend run-agent tool with Bedrock model usage billed to this AWS account.
+  AgentModelId:
+    Type: String
+    Default: us.amazon.nova-2-lite-v1:0
+    Description: Bedrock model or inference profile used by backend agent mode.
 
   # ── Container image ────────────────────────────────────────────────────────
   ContainerImageUri:
@@ -109,6 +136,13 @@ Parameters:
       blank to expose every tool generated from the OpenAPI spec.
 
 Rules:
+  OAuthConfigured:
+    RuleCondition: !Not [!Equals [!Ref McpOAuthIssuer, '']]
+    Assertions:
+      - Assert: !And [!Not [!Equals [!Ref McpOAuthAudience, '']], !Not [!Equals [!Ref McpOAuthSubject, '']], !Not [!Equals [!Ref McpOAuthScope, '']]]
+        AssertDescription: OAuth requires this connection's audience, scope and authorized user.
+      - Assert: !Equals [!Ref McpAuthToken, '']
+        AssertDescription: The OAuth gateway uses IAM to reach the runtime. Leave the optional container bearer token blank.
   CmsIngressRequiresVpc:
     RuleCondition: !Not [!Equals [!Ref CmsSecurityGroupId, '']]
     Assertions:
@@ -122,6 +156,8 @@ Rules:
       - Assert: !Or [!Not [!Equals [!Ref VpcId, '']], !Not [!Contains [!Ref RuntimeSecurityGroups, '']]]
         AssertDescription: VPC mode requires a CMS VPC ID or existing runtime security groups.
 Conditions:
+  OAuthEnabled: !Not [!Equals [!Ref McpOAuthIssuer, '']]
+  AgentModeEnabled: !Equals [!Ref EnableAgentMode, 'true']
   PrivateRuntime: !Equals [!Ref NetworkMode, VPC]
   CreateRuntimeGroup: !And [!Condition PrivateRuntime, !Not [!Equals [!Ref VpcId, '']]]
   ConnectCmsGroup: !And [!Condition CreateRuntimeGroup, !Not [!Equals [!Ref CmsSecurityGroupId, '']]]
@@ -134,6 +170,9 @@ Resources:
     Type: AWS::EC2::SecurityGroup
     Condition: CreateRuntimeGroup
     Properties:
+      Tags:
+        - Key: SolodevStack
+          Value: !Ref AWS::StackName
       GroupDescription: AgentCore runtime access to CMS and AWS HTTPS services
       VpcId: !Ref VpcId
       SecurityGroupEgress:
@@ -163,7 +202,10 @@ Resources:
   AgentCoreExecutionRole:
     Type: AWS::IAM::Role
     Properties:
-      RoleName: !Sub '${AWS::StackName}-exec-role'
+      Tags:
+        - Key: SolodevStack
+          Value: !Ref AWS::StackName
+      RoleName: !Sub '${AWS::StackName}-${AWS::Region}-exec'
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -172,6 +214,7 @@ Resources:
               Service:
                 - bedrock-agentcore.amazonaws.com
             Action: sts:AssumeRole
+      ManagedPolicyArns: [!Sub 'arn:${AWS::Partition}:iam::aws:policy/AWSXrayWriteOnlyAccess']
       Policies:
         - PolicyName: OpenApiMcpExecutionPolicy
           PolicyDocument:
@@ -189,6 +232,15 @@ Resources:
                 Action:
                   - ecr:GetAuthorizationToken
                 Resource: '*'
+              - !If
+                - AgentModeEnabled
+                - Sid: BackendAgentModel
+                  Effect: Allow
+                  Action: bedrock:InvokeModel
+                  Resource:
+                    - !Sub 'arn:${AWS::Partition}:bedrock:*::foundation-model/*'
+                    - !Sub 'arn:${AWS::Partition}:bedrock:*:${AWS::AccountId}:inference-profile/*'
+                - !Ref AWS::NoValue
               - Sid: CloudWatchLogs
                 Effect: Allow
                 Action:
@@ -204,7 +256,10 @@ Resources:
   McpInvokerUser:
     Type: AWS::IAM::User
     Properties:
-      UserName: !Sub '${AWS::StackName}-mcp-invoker'
+      Tags:
+        - Key: SolodevStack
+          Value: !Ref AWS::StackName
+      UserName: !Sub '${AWS::StackName}-${AWS::Region}-invoke'
       Policies:
         - PolicyName: InvokeOpenApiMcpRuntime
           PolicyDocument:
@@ -216,197 +271,42 @@ Resources:
                   - bedrock-agentcore:InvokeAgentRuntime
                   - bedrock-agentcore:GetAgentCard
                 Resource:
-                  - !GetAtt AgentCoreRuntime.RuntimeArn
-                  - !Sub '${AgentCoreRuntime.RuntimeArn}/runtime-endpoint/*'
+                  - !GetAtt AgentCoreRuntime.AgentRuntimeArn
+                  - !Sub '${AgentCoreRuntime.AgentRuntimeArn}/runtime-endpoint/*'
 
   McpInvokerAccessKey:
     Type: AWS::IAM::AccessKey
     Properties:
       UserName: !Ref McpInvokerUser
 
-  # ── Lambda execution role (for the custom resource) ────────────────────────
-  RuntimeProvisionerRole:
-    Type: AWS::IAM::Role
-    Properties:
-      RoleName: !Sub '${AWS::StackName}-provisioner-role'
-      AssumeRolePolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Effect: Allow
-            Principal:
-              Service: lambda.amazonaws.com
-            Action: sts:AssumeRole
-      ManagedPolicyArns:
-        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
-      Policies:
-        - PolicyName: AgentCoreRuntimeManagement
-          PolicyDocument:
-            Version: '2012-10-17'
-            Statement:
-              - Effect: Allow
-                Action:
-                  - bedrock-agentcore:CreateAgentRuntime
-                  - bedrock-agentcore:UpdateAgentRuntime
-                  - bedrock-agentcore:DeleteAgentRuntime
-                  - bedrock-agentcore:GetAgentRuntime
-                  - bedrock-agentcore:CreateAgentRuntimeEndpoint
-                  - bedrock-agentcore:UpdateAgentRuntimeEndpoint
-                  - bedrock-agentcore:DeleteAgentRuntimeEndpoint
-                  - bedrock-agentcore:GetAgentRuntimeEndpoint
-                  - bedrock-agentcore:CreateWorkloadIdentity
-                  - bedrock-agentcore:DeleteWorkloadIdentity
-                  - bedrock-agentcore:GetWorkloadIdentity
-                Resource: '*'
-              - Effect: Allow
-                Action: ['iam:PassRole']
-                Resource: !GetAtt AgentCoreExecutionRole.Arn
-              - Effect: Allow
-                Action: ['iam:CreateServiceLinkedRole']
-                Resource: '*'
-
-  # ── Lambda that creates / updates / deletes the AgentCore runtime ──────────
-  RuntimeProvisionerFunction:
-    Type: AWS::Lambda::Function
-    Properties:
-      FunctionName: !Sub '${AWS::StackName}-provisioner'
-      Runtime: python3.12
-      Handler: index.handler
-      Timeout: 300
-      Role: !GetAtt RuntimeProvisionerRole.Arn
-      Code:
-        ZipFile: |
-          import boto3, json, urllib.request, time
-
-          SUCCESS = 'SUCCESS'
-          FAILED  = 'FAILED'
-
-          def send(event, ctx, status, data, physical_id=None):
-              body = json.dumps({
-                  'Status': status,
-                  'Reason': data.get('Error', 'See CloudWatch logs'),
-                  'PhysicalResourceId': physical_id or ctx.log_stream_name,
-                  'StackId': event['StackId'],
-                  'RequestId': event['RequestId'],
-                  'LogicalResourceId': event['LogicalResourceId'],
-                  'Data': data,
-              }).encode()
-              req = urllib.request.Request(
-                  event['ResponseURL'],
-                  data=body,
-                  headers={'Content-Type': '', 'Content-Length': len(body)},
-                  method='PUT',
-              )
-              urllib.request.urlopen(req)
-
-          def handler(event, ctx):
-              props        = event.get('ResourceProperties', {})
-              region       = props.get('Region')
-              role_arn     = props.get('RoleArn')
-              container_uri = props.get('ContainerUri')
-              name         = props.get('AgentName')
-              desc         = props.get('AgentDescription', '')
-              env_vars     = props.get('EnvironmentVariables', {})
-              runtime_name = name.replace('-', '_')
-
-              try:
-                  # Ensure the AgentCore service-linked role exists before calling CreateAgentRuntime
-                  iam = boto3.client('iam')
-                  try:
-                      iam.create_service_linked_role(AWSServiceName='bedrock-agentcore.amazonaws.com')
-                  except Exception:
-                      pass  # already exists -- safe to ignore
-
-                  client = boto3.client('bedrock-agentcore-control', region_name=region)
-                  runtime_artifact = {
-                      'containerConfiguration': {
-                          'containerUri': container_uri,
-                      },
-                  }
-                  protocol_configuration = {'serverProtocol': 'MCP'}
-                  network = {'networkMode': props.get('NetworkMode', 'PUBLIC')}
-                  if event['RequestType'] != 'Delete' and network['networkMode'] == 'VPC':
-                      subnets = props.get('RuntimeSubnets', [])
-                      groups = props.get('RuntimeSecurityGroups', [])
-                      if not subnets or not groups or any(not value for value in subnets + groups):
-                          raise ValueError('VPC mode requires subnet and security group IDs')
-                      network['networkModeConfig'] = {'subnets': subnets, 'securityGroups': groups}
-                      try:
-                          iam.create_service_linked_role(AWSServiceName='network.bedrock-agentcore.amazonaws.com')
-                      except iam.exceptions.InvalidInputException as error:
-                          if 'already exists' not in str(error).lower():
-                              raise
-
-
-                  if event['RequestType'] == 'Create':
-                      resp = client.create_agent_runtime(
-                          agentRuntimeName=runtime_name,
-                          description=desc,
-                          roleArn=role_arn,
-                          networkConfiguration=network,
-                          agentRuntimeArtifact=runtime_artifact,
-                          protocolConfiguration=protocol_configuration,
-                          environmentVariables=env_vars,
-                      )
-                      arn = resp.get('agentRuntimeArn') or resp.get('AgentRuntimeArn', '')
-                      send(event, ctx, SUCCESS, {'RuntimeArn': arn, 'RuntimeId': arn.split('/')[-1]}, arn)
-
-                  elif event['RequestType'] == 'Update':
-                      physical = event.get('PhysicalResourceId', '')
-                      runtime_id = physical.split('/')[-1] if physical else ''
-                      if not runtime_id:
-                          raise Exception('Missing AgentCore runtime physical resource id for update')
-                      resp = client.update_agent_runtime(
-                          agentRuntimeId=runtime_id,
-                          description=desc,
-                          roleArn=role_arn,
-                          networkConfiguration=network,
-                          agentRuntimeArtifact=runtime_artifact,
-                          protocolConfiguration=protocol_configuration,
-                          environmentVariables=env_vars,
-                      )
-                      arn = resp.get('agentRuntimeArn') or resp.get('AgentRuntimeArn') or physical
-                      send(event, ctx, SUCCESS, {'RuntimeArn': arn, 'RuntimeId': runtime_id}, arn)
-
-                  elif event['RequestType'] == 'Delete':
-                      physical = event.get('PhysicalResourceId', '')
-                      if physical and 'bedrock-agentcore' in physical:
-                          runtime_id = physical.split('/')[-1]
-                          try:
-                              client.delete_agent_runtime(agentRuntimeId=runtime_id)
-                          except Exception as error:
-                              if getattr(error, 'response', {}).get('Error', {}).get('Code') != 'ResourceNotFoundException':
-                                  raise
-                          deadline = time.monotonic() + 240
-                          while time.monotonic() < deadline:
-                              try:
-                                  client.get_agent_runtime(agentRuntimeId=runtime_id)
-                              except Exception as error:
-                                  if getattr(error, 'response', {}).get('Error', {}).get('Code') == 'ResourceNotFoundException':
-                                      break
-                                  raise
-                              time.sleep(3)
-                          else:
-                              raise TimeoutError('Runtime deletion is still in progress; retry stack deletion.')
-                      send(event, ctx, SUCCESS, {}, physical)
-
-              except Exception as exc:
-                  send(event, ctx, FAILED, {'Error': str(exc)})
-
-  # ── Custom resource -- triggers the Lambda to create the runtime ───────────
   AgentCoreRuntime:
-    Type: Custom::AgentCoreRuntime
-    DependsOn: AgentCoreExecutionRole
+    Type: AWS::BedrockAgentCore::Runtime
     Properties:
-      ServiceToken: !GetAtt RuntimeProvisionerFunction.Arn
-      NetworkMode: !Ref NetworkMode
-      RuntimeSubnets: !Ref RuntimeSubnets
-      RuntimeSecurityGroups: !If [CreateRuntimeGroup, [!Ref AgentCoreSecurityGroup], !Ref RuntimeSecurityGroups]
-      Region: !Ref AWS::Region
+      AgentRuntimeName: !Join ['_', !Split ['-', !Ref AWS::StackName]]
+      Description: OpenAPI MCP tools for the configured API
+      AgentRuntimeArtifact:
+        ContainerConfiguration:
+          ContainerUri: !Ref ContainerImageUri
       RoleArn: !GetAtt AgentCoreExecutionRole.Arn
-      ContainerUri: !Ref ContainerImageUri
-      AgentName: !Ref AWS::StackName
-      AgentDescription: OpenAPI MCP -- Model Context Protocol server for the configured target API
+      ProtocolConfiguration: MCP
+      Tags:
+        SolodevStack: !Ref AWS::StackName
+      NetworkConfiguration:
+        NetworkMode: !Ref NetworkMode
+        NetworkModeConfig: !If
+          - PrivateRuntime
+          - Subnets: !Ref RuntimeSubnets
+            SecurityGroups: !If [CreateRuntimeGroup, [!Ref AgentCoreSecurityGroup], !Ref RuntimeSecurityGroups]
+          - !Ref AWS::NoValue
       EnvironmentVariables:
+        ENABLE_AGENT_MODE: !Ref EnableAgentMode
+        AGENT_MODEL_ID: !Ref AgentModelId
+        OTEL_SERVICE_NAME: !Join ['', [!Join ['_', !Split ['-', !Ref AWS::StackName]], '.DEFAULT']]
+        OTEL_RESOURCE_ATTRIBUTES: 'service.version={RELEASE_VERSION}'
+        OTEL_NODE_ENABLED_INSTRUMENTATIONS: http
+        OTEL_INSTRUMENTATION_GENAI_CAPTURE_MESSAGE_CONTENT: 'false'
+        OTEL_LOGS_EXPORTER: none
+        OTEL_METRICS_EXPORTER: none
         OPENAPI_URL: !Ref OpenApiUrl
         API_BASE_URL: !Ref ApiBaseUrl
         OPENAPI_AUTH_TOKEN: !If [HasOpenApiAuthToken, !Ref OpenApiAuthToken, !Ref 'AWS::NoValue']
@@ -414,7 +314,83 @@ Resources:
         MCP_ALLOWED_TOOLS: !If [HasAllowedTools, !Ref AllowedTools, !Ref 'AWS::NoValue']
         REQUIRE_AUTH: !If [HasMcpAuthToken, 'true', 'false']
 
+  McpGatewayRole:
+    Type: AWS::IAM::Role
+    Condition: OAuthEnabled
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: bedrock-agentcore.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {aws:SourceAccount: !Ref 'AWS::AccountId'}
+              ArnLike:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:gateway/*'
+      Tags:
+        - {Key: SolodevStack, Value: !Ref 'AWS::StackName'}
+      Policies:
+        - PolicyName: InvokeMcpRuntime
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: bedrock-agentcore:InvokeAgentRuntime
+                Resource:
+                  - !GetAtt AgentCoreRuntime.AgentRuntimeArn
+                  - !Sub '${AgentCoreRuntime.AgentRuntimeArn}/runtime-endpoint/*'
+  McpGateway:
+    Type: AWS::BedrockAgentCore::Gateway
+    Condition: OAuthEnabled
+    Properties:
+      Name: !Sub '${AWS::StackName}-connect'
+      RoleArn: !GetAtt McpGatewayRole.Arn
+      ProtocolType: MCP
+      AuthorizerType: CUSTOM_JWT
+      AuthorizerConfiguration:
+        CustomJWTAuthorizer:
+          DiscoveryUrl: !Sub '${McpOAuthIssuer}/.well-known/openid-configuration'
+          AllowedAudience: [!Ref McpOAuthAudience]
+          AllowedScopes: [!Ref McpOAuthScope]
+          CustomClaims:
+            - InboundTokenClaimName: sub
+              InboundTokenClaimValueType: STRING
+              AuthorizingClaimMatchValue:
+                ClaimMatchOperator: EQUALS
+                ClaimMatchValue: {MatchValueString: !Ref McpOAuthSubject}
+      Tags: {SolodevStack: !Ref 'AWS::StackName'}
+  McpGatewayTarget:
+    Type: AWS::BedrockAgentCore::GatewayTarget
+    Condition: OAuthEnabled
+    Properties:
+      GatewayIdentifier: !GetAtt McpGateway.GatewayId
+      Name: cms
+      CredentialProviderConfigurations:
+        - CredentialProviderType: GATEWAY_IAM_ROLE
+          CredentialProvider:
+            IamCredentialProvider: {Service: bedrock-agentcore, Region: !Ref 'AWS::Region'}
+      TargetConfiguration:
+        Mcp:
+          McpServer:
+            Endpoint: !Sub 'https://bedrock-agentcore.${AWS::Region}.amazonaws.com/runtimes/arn%3A${AWS::Partition}%3Abedrock-agentcore%3A${AWS::Region}%3A${AWS::AccountId}%3Aruntime%2F${AgentCoreRuntime.AgentRuntimeId}/invocations?qualifier=DEFAULT'
+            ListingMode: DYNAMIC
 Outputs:
+  McpOAuthAudience:
+    Condition: OAuthEnabled
+    Value: !Ref McpOAuthAudience
+  McpOAuthUrl:
+    Condition: OAuthEnabled
+    Value: !GetAtt McpGateway.GatewayUrl
+  McpOAuthIssuer:
+    Condition: OAuthEnabled
+    Value: !Ref McpOAuthIssuer
+  McpOAuthScope:
+    Condition: OAuthEnabled
+    Value: !Ref McpOAuthScope
+  AgentModeEnabled:
+    Value: !Ref EnableAgentMode
+    Description: Whether this MCP runtime exposes the backend run-agent tool.
   RuntimeNetworkMode:
     Value: !Ref NetworkMode
   RuntimeSecurityGroupId:
@@ -423,7 +399,7 @@ Outputs:
 
   RuntimeArn:
     Description: AgentCore Runtime ARN -- paste into the Osirus OpenAPI MCP provider connection (or any other MCP client's Runtime ARN field).
-    Value: !GetAtt AgentCoreRuntime.RuntimeArn
+    Value: !GetAtt AgentCoreRuntime.AgentRuntimeArn
 
   AccessKeyId:
     Description: AWS Access Key ID for invoking this runtime -- paste into the Osirus OpenAPI MCP provider connection.

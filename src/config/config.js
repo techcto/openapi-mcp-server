@@ -1,4 +1,4 @@
-import { cmsAllowsTool } from '../utils/cmsToolPolicy.js';
+import { cmsAllowsTool, cmsAllowsAgent } from '../utils/cmsToolPolicy.js';
 const parseBoolean = (value, fallback = false) => {
   if (typeof value === 'boolean') return value;
   if (typeof value !== 'string') return fallback;
@@ -99,6 +99,7 @@ export const getSchemaPath = (args = {}) => {
 };
 
 export const isToolAllowed = (toolName) => {
+  if (toolName === 'run-agent') return process.env.ENABLE_AGENT_MODE === 'true' && cmsAllowsAgent();
   if (!toolName || !cmsAllowsTool(toolName)) return false;
   if (!CONFIG.tools.allowedNames.length) return true;
   return CONFIG.tools.allowedNames.includes(toolName);

@@ -11,7 +11,7 @@ catalog-items:
         \  - ParameterKey: ExistingListenerArn\n    ParameterValue: '${Cluster.Outputs.ListenerArn}'\n  - ParameterKey: LoadBalancerSecurityGroupId\n\
         \    ParameterValue: '${Cluster.Outputs.LoadBalancerSecurityGroup}'\n  - ParameterKey: HostName\n    ParameterValue: '${Deployment.hostname}'\n\
         distribution:\n  cloud:\n    images:\n      mcp:\n        source: '951157235292.dkr.ecr.us-east-1.amazonaws.com/solodev/openapi-mcp:${Git.Version}-amd64'\n\
-        \        parameter: CloudImageMcp\n        verify_revision: true\nfeatures:\n  protocol: https\n  ingress: '${Deployment.DeploymentValues.stack_outputs.McpUrl}'\n"
+        \        parameter: CloudImageMcp\n        verify_revision: true\nfeatures:\n  enabled:\n    backups: false\n  protocol: https\n  ingress: '${Deployment.DeploymentValues.stack_outputs.McpUrl}'\n"
   cms-mcp-serverless:
     version:
       description: CMS MCP Serverless ${Git.Version}
@@ -49,7 +49,8 @@ catalog-items:
         features:
           protocol: https
           ingress: ${Deployment.DeploymentValues.stack_outputs.McpUrl}
-          enabled: {}
+          enabled:
+            backups: false
         distribution:
           cloud:
             images:
@@ -57,3 +58,37 @@ catalog-items:
                 source: 951157235292.dkr.ecr.us-east-1.amazonaws.com/solodev/openapi-mcp:${Git.Version}-amd64
                 parameter: CloudImageMcp
                 verify_revision: true
+  agentcore-mcp:
+    version:
+      description: AgentCore MCP ${Git.Version}
+      version_status: draft
+      resource_url: https://openapi-mcp.s3.us-east-1.amazonaws.com/cloudformation/${Git.Version}/agentcore-runtime.yaml
+      resource_params:
+        build:
+        - ParameterKey: ContainerImageUri
+          ParameterValue: 951157235292.dkr.ecr.us-east-1.amazonaws.com/solodev/openapi-mcp:${Git.Version}
+          UpdateOnUpgrade: true
+        features:
+          enabled:
+            backups: false
+  agentcore-chat:
+    version:
+      description: AgentCore Chat ${Git.Version}
+      version_status: draft
+      resource_url: https://openapi-mcp.s3.us-east-1.amazonaws.com/cloudformation/chat/${Git.Version}/cms-agentcore-chat.json
+      resource_params:
+        build:
+        - ParameterKey: DeploymentName
+          ParameterValue: ${Deployment.name}
+        - ParameterKey: ContainerImageUri
+          ParameterValue: 951157235292.dkr.ecr.us-east-1.amazonaws.com/solodev/agentcore-chat:${Git.Version}
+          UpdateOnUpgrade: true
+        - ParameterKey: ArtifactBucket
+          ParameterValue: openapi-mcp
+          UpdateOnUpgrade: true
+        - ParameterKey: ArtifactKey
+          ParameterValue: chat/${Git.Version}/gateway.zip
+          UpdateOnUpgrade: true
+        features:
+          enabled:
+            backups: false

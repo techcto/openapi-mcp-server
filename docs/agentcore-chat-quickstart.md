@@ -120,8 +120,9 @@ supported chat widget or API client with `ChatApiUrl`; see the [widget reference
 
 ## Troubleshooting
 
-- **REVIEW_IN_PROGRESS:** the stack was prepared but not executed. Resume it with
-  Portal's Launch action, or execute its existing deployment plan in CloudFormation.
+- **REVIEW_IN_PROGRESS:** this is a placeholder from the obsolete launch flow.
+  New installations use CreateStack directly. Remove an unused placeholder in AWS
+  before relaunching; do not delete an active installation.
 - **Image pull/access error:** check the selected release, ARM64 image, repository
   access and runtime IAM permissions. Use the Marketplace image for subscribed
   accounts or the approved seller image for shared accounts.
@@ -143,12 +144,19 @@ managed MCP credential secret and your CMS/VPC remain owned by their original st
 
 ## Observability
 
-Before the first Chat deployment, enable CloudWatch Transaction Search once in
-its AWS account and Region. If it is already enabled, keep that existing setup.
-Otherwise launch the shared [observability CloudFormation template](https://openapi-mcp.s3.us-east-1.amazonaws.com/cloudformation/observability/0.1.18/agentcore-observability.yaml)
-as a separate permanent stack. Do not create a copy inside each Chat stack.
-The template defaults to indexing 100% of spans; adjust `IndexingPercentage` for
-production traffic and review CloudWatch ingestion/indexing charges.
+For a Solodev-connected AWS account, set `EnableAgentCoreTracing=true` on the
+Solodev access stack once per account and Region. This enables shared CloudWatch
+Transaction Search outside the Chat and MCP product stacks. Leave the flag false
+if another stack already manages Transaction Search. The access stack retains
+these shared resources if the AWS connection is deleted.
+
+For standalone installations, manage the published observability template as a
+separate account-level stack. It indexes 100% of spans by default; review
+CloudWatch ingestion and indexing charges for production traffic.
+
+If an older Chat stack owns an `Observability` substack, keep that shared setup
+until its ownership has been migrated. Do not remove that child or enable a
+second owner while other runtimes depend on it.
 
 Chat launches and release updates install the instrumented container and its
 X-Ray write permissions. AgentCore supplies the regional trace export settings.
@@ -164,3 +172,13 @@ creating the stack. A `NoEcho` parameter supplies it to a CloudFormation-owned
 Secrets Manager secret; only its ARN is passed to the nested runtime. For manual
 installs, create that secret first and supply `McpCredentialSecretArn` at launch.
 CMS provider activation then connects the resulting Chat API to the website.
+
+## Names and multiple installations
+
+Use short stack names such as `chat-pro1` and `mcp-pro1`. Portal supplies Chat's
+`DeploymentName` from that root stack name so nested role, Lambda and secret
+names remain recognizable. New Chat runtime names derive from it with hyphens
+converted to underscores. Existing runtime names are preserved on updates.
+Resources carry `SolodevStack` alongside CloudFormation's own stack tags.
+Account-wide service-linked roles are reused; they are not owned or deleted by
+an individual MCP or Chat installation.

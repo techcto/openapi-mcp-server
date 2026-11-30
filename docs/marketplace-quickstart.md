@@ -1,8 +1,9 @@
 # OpenAPI MCP quick start
 
 Turn an OpenAPI or Swagger document into MCP tools that agents can discover and
-call. Deploy one configuration per target API. This product provides tools; it
-does not run a chat model or install a website widget.
+call. Deploy one configuration per target API. The AgentCore delivery option also
+enables backend agent mode by default, using Bedrock to call those same tools.
+Set `EnableAgentMode=false` for tools only. A website widget belongs to AgentCore Chat.
 
 [Subscribe on AWS Marketplace](https://aws.amazon.com/marketplace/pp/prodview-g3jgkgokncmwi)
 · [AgentCore Chat quick start](agentcore-chat-quickstart.md)
@@ -70,7 +71,8 @@ upstream API credential in a website widget or client-side JavaScript.
 4. Ensure private networking has routes/DNS/TLS to the API and access to ECR, S3,
    CloudWatch and required AWS services through NAT or service endpoints. See
    [AWS VPC configuration](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/agentcore-vpc.html).
-5. Launch the stack and wait for **CREATE_COMPLETE**. Record `RuntimeArn`, `Region`
+5. Use a short unique stack name, such as `mcp-pro1` (at most 32 characters),
+   launch the stack and wait for **CREATE_COMPLETE**. Record `RuntimeArn`, `Region`
    and the invoker credentials from Outputs. Keep credentials in server-side
    connection settings or your secret manager.
 
@@ -172,3 +174,97 @@ image while preserving API, secret and network settings. For EKS, apply the
 matching manifest through your normal Kubernetes deployment process. Delete the
 application stack or EKS workload to remove it; do not delete a shared AppHub,
 VPC, CMS or separately managed secrets to remove one MCP connection.
+
+### Native runtime lifecycle and multiple installs
+
+AgentCore MCP and Chat use `AWS::BedrockAgentCore::Runtime` directly. Initial
+installs use CreateStack; later updates use reviewed UPDATE change sets. There
+is no provisioning Lambda or custom service-linked-role lookup. AWS creates or
+reuses its account-wide service-linked roles. Per-install application roles use
+stack-derived names, including the Region for account-global IAM names, and
+resources carry `SolodevStack` tags.
+
+If updating an older MCP stack which used `Custom::AgentCoreRuntime`, review the
+runtime replacement and reconnect the new runtime output before retiring the
+old installation. The new template does not import an existing custom runtime.
+
+## AgentCore MCP telemetry
+
+The AgentCore MCP container records request and tool spans, durations and failures
+without capturing tool arguments, results or credentials. Update the runtime with
+the matching release template and image to install instrumentation and X-Ray write
+permissions. MCP serves tools; model token usage belongs to the agent calling it.
+
+For a connected AWS account, use **Modify AWS connection → Update role** in Portal
+to update the existing access stack and enable account telemetry. Cloud reuses
+Transaction Search already enabled by another stack. Standalone installations
+use the account-level setup in [Observability](agentcore-chat-quickstart.md#observability).
+
+## Backend agent mode
+
+The AgentCore stack defaults `EnableAgentMode=true` and accepts `AgentModelId`.
+One MCP image supplies both tools and the `run-agent` action; no second product
+subscription, runtime or Chat gateway is required. Bedrock model token charges
+apply in addition to runtime and Marketplace charges.
+
+Invoke `run-agent` through the same IAM-authenticated MCP connection:
+
+```json
+{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"run-agent","arguments":{"prompt":"List the websites available to this CMS user.","read_only":true}}}
+```
+
+Initialize MCP first. An authoring request additionally sets `read_only=false`
+and `activated=true`. It still uses the configured API user and approved tools.
+The action returns final text and `structuredContent.usage` input/output token
+totals. The bounded invocation is synchronous; it does not expose job polling or
+cancellation. It cannot recursively create more agent jobs.
+
+CMS Jobs connects using the stack outputs and reuses its own workspace/run
+records. Portal records whether `AgentModeEnabled` is true when connecting.
+Choose that MCP connection on a CMS agent workspace and use Jobs to create a
+new draft page in a test website. Keep publication as an explicit separate action.
+
+The older CMS-repository Python agent is retired for new installations. Existing
+stacks are not automatically deleted; verify the consolidated installation before
+removing an old stack.
+
+## Connect ChatGPT, Codex or Claude with CMS sign-in
+
+Portal launches configure the selected CMS identity provider and the initiating
+administrator's identity automatically. The CMS API key stays server-side.
+
+For an independent installation, configure `McpOAuthIssuer`, a unique
+`McpOAuthAudience`, `McpOAuthSubject` (the permitted user's identity-provider
+subject), and `McpOAuthScope`. Configure that scope at your identity provider to
+issue the audience for this installation, with authorization-code/PKCE sign-in
+and client registration enabled for the clients you intend to use.
+
+For AgentCore, these settings create a native AgentCore Gateway. Its OAuth
+endpoint calls the same IAM-protected runtime; CMS Jobs and AWS clients keep
+using `RuntimeArn`. No new MCP installation or custom signing proxy is needed.
+The stack owns the gateway, target and scoped execution role. Gateway operations
+are billed by AWS. Leave the container's optional `McpAuthToken` blank when using
+this gateway; IAM protects its runtime connection.
+
+After deployment, copy **McpOAuthUrl**, not the runtime ARN, into your client:
+
+- **ChatGPT:** Settings → Apps → create a custom MCP app, paste the URL, choose
+  OAuth, then connect and sign in. Developer mode and workspace permissions must
+  allow custom apps.
+- **Codex:** `codex mcp add cms --url 'YOUR_MCP_OAUTH_URL'`, then
+  `codex mcp login cms`.
+- **Claude:** Settings → Connectors → add a custom connector, paste the URL and
+  connect. In Claude Code, use
+  `claude mcp add --transport http cms 'YOUR_MCP_OAUTH_URL'`, then `/mcp` to sign in.
+
+Start by asking the client to list websites. Then ask it to create a draft page,
+review the result in CMS, and publish when ready. Tools retain the saved CMS
+user's permissions and the connection's enabled-tool policy. Signing in with
+another user does not grant access to this connection.
+
+Existing deployments retain their authentication until updated. The new gateway
+also requires the current Cloud integration role's gateway lifecycle permissions.
+
+References: [OpenAI MCP authentication](https://developers.openai.com/plugins/build/auth),
+[Keycloak MCP setup](https://www.keycloak.org/securing-apps/mcp-authz-server),
+[AgentCore Gateway authorization](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-inbound-auth.html).

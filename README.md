@@ -3,7 +3,7 @@
 **Turn your APIs into agent tools. Bring your website content into AI chat.**
 
 Two AWS Marketplace products, built for Amazon Bedrock AgentCore and deployed in
-your AWS account. **OpenAPI MCP** turns an API specification into callable tools.
+your AWS account. **OpenAPI MCP** turns an API specification into callable tools and optionally runs a backend Bedrock agent against them.
 **AgentCore Chat** runs the model and tool loop that answers questions using your
 live MCP content. Use either product on its own, or connect them together.
 
@@ -23,11 +23,12 @@ call. Connect a CMS, business application or internal API without building a
 custom MCP adapter.</p>
 <ul>
 <li>Generated API discovery and execution tools</li>
+<li>Optional backend agent mode for CMS authoring jobs</li>
 <li>Public or VPC access to your target API</li>
 <li>AgentCore, private ECS/Fargate, AppHub and EKS delivery options</li>
 </ul>
 <p><a href="https://aws.amazon.com/marketplace/pp/prodview-g3jgkgokncmwi"><strong>Subscribe on AWS Marketplace</strong></a></p>
-<p><a href="https://console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks/create/review?templateURL=https%3A%2F%2Fopenapi-mcp.s3.us-east-1.amazonaws.com%2Fcloudformation%2F0.1.18%2Fagentcore-runtime-marketplace.yaml&amp;stackName=openapi-mcp-agentcore"><img src="docs/images/launch-cloudformation.svg" width="220" height="44" alt="Launch OpenAPI MCP CloudFormation stack on AWS" /></a></p>
+<p><a href="https://console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks/create/review?templateURL=https%3A%2F%2Fopenapi-mcp.s3.us-east-1.amazonaws.com%2Fcloudformation%2F0.1.19%2Fagentcore-runtime-marketplace.yaml&amp;stackName=openapi-mcp-agentcore"><img src="docs/images/launch-cloudformation.svg" width="220" height="44" alt="Launch OpenAPI MCP CloudFormation stack on AWS" /></a></p>
 <p><a href="docs/marketplace-quickstart.md">Read the MCP quick start →</a></p>
 </td>
 <td width="50%" valign="top">
@@ -42,14 +43,14 @@ OpenAPI MCP or another compatible MCP service.</p>
 <li>Public or VPC access to your CMS/MCP service</li>
 </ul>
 <p><a href="https://aws.amazon.com/marketplace/pp?sku=c2tg5hj6k3lq7hwvqs1qszlhx"><strong>Subscribe on AWS Marketplace</strong></a></p>
-<p><a href="https://console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks/create/review?templateURL=https%3A%2F%2Fopenapi-mcp.s3.us-east-1.amazonaws.com%2Fcloudformation%2Fchat%2F0.1.18%2Fagentcore-chat-marketplace.yaml&amp;stackName=agentcore-chat"><img src="docs/images/launch-cloudformation.svg" width="220" height="44" alt="Launch AgentCore Chat CloudFormation stack on AWS" /></a></p>
+<p><a href="https://console.aws.amazon.com/cloudformation/home?region=us-east-1#/stacks/create/review?templateURL=https%3A%2F%2Fopenapi-mcp.s3.us-east-1.amazonaws.com%2Fcloudformation%2Fchat%2F0.1.19%2Fagentcore-chat-marketplace.yaml&amp;stackName=agentcore-chat"><img src="docs/images/launch-cloudformation.svg" width="220" height="44" alt="Launch AgentCore Chat CloudFormation stack on AWS" /></a></p>
 <p><a href="docs/agentcore-chat-quickstart.md">Read the Chat quick start →</a></p>
 </td>
 </tr>
 </table>
 
 Subscribe to the matching product before launching its Marketplace image. The
-buttons open the **v0.1.18 CloudFormation templates in us-east-1**. For another
+buttons open the **v0.1.19 CloudFormation templates in us-east-1**. For another
 release or delivery option, use the deployment link from its Marketplace listing.
 AWS infrastructure, model usage and Marketplace charges apply to your account.
 
@@ -88,9 +89,10 @@ See [stack management](docs/stack-management.md) for the complete `.env` setup a
 initial parameter examples. Use a release that is published and accessible to
 your account.
 
-Every release tag builds both products and submits them to Marketplace. Approved
-accounts can also use the private seller ECR distribution shared with SpaceMade;
-image publication and Marketplace approval are separate steps.
+Every release tag builds both products and publishes seller ECR images, deployment
+artifacts and catalog versions. AWS Marketplace promotion and submission jobs are
+currently commented out. Approved accounts can test the private seller ECR
+distribution shared with SpaceMade without waiting for a Marketplace release.
 
 ## MCP runtime reference
 

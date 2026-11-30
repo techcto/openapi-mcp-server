@@ -10,10 +10,10 @@ on:
       release_version:
         description: "Release version to build/push (no leading v)"
         required: true
-      submit_marketplace:
-        description: Submit both products to AWS Marketplace
-        type: boolean
-        default: true
+#       submit_marketplace:
+#         description: Submit both products to AWS Marketplace
+#         type: boolean
+#         default: true
 
 env:
   DIRECT_PULL_ACCOUNT_IDS: ${{ vars.DIRECT_PULL_ACCOUNT_IDS || '317530278439' }}
@@ -282,68 +282,71 @@ jobs:
           pathlib.Path('/tmp/agentcore-chat.yaml').write_text(text)
           PY
           aws s3 cp /tmp/agentcore-chat.yaml "s3://openapi-mcp/cloudformation/chat/$RELEASE_VERSION/agentcore-chat.yaml" --acl public-read
+          node devops/render-cms-chat-template.mjs /tmp/agentcore-chat.yaml "https://openapi-mcp.s3.us-east-1.amazonaws.com/cloudformation/chat/$RELEASE_VERSION/agentcore-chat.yaml" /tmp/cms-agentcore-chat.json
+          aws s3 cp /tmp/cms-agentcore-chat.json "s3://openapi-mcp/cloudformation/chat/$RELEASE_VERSION/cms-agentcore-chat.json" --acl public-read
           aws s3 cp devops/cloudformation/agentcore-observability.yaml "s3://openapi-mcp/cloudformation/observability/$RELEASE_VERSION/agentcore-observability.yaml" --acl public-read
 
-  marketplace-mcp:
-    needs: [publish-mcp, package-zip]
-    if: ${{ github.event_name == 'push' || inputs.submit_marketplace }}
-    runs-on: ubuntu-latest
-    concurrency:
-      group: openapi-mcp-marketplace
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v4
-      - uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.MP_AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.MP_AWS_SECRET_ACCESS_KEY }}
-          aws-region: us-east-1
-      - uses: docker/setup-buildx-action@v3
-      - name: Log in to seller ECR
-        run: aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "${{ needs.publish-mcp.outputs.registry }}"
-      - name: Promote the same images into Marketplace ECR
-        env:
-          DIRECT_ECR: ${{ needs.publish-mcp.outputs.registry }}
-          RELEASE_VERSION: ${{ needs.publish-mcp.outputs.version }}
-        run: |
-          aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$MP_AWS_ECR"
-          for suffix in "" "-amd64"; do
-            tag="$RELEASE_VERSION$suffix"
-            digest=$(aws ecr describe-images --repository-name "$MP_MCP_REPOSITORY" --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text)
-            docker buildx imagetools create --prefer-index=false --tag "$MP_AWS_ECR/$MP_MCP_REPOSITORY:$tag" "$DIRECT_ECR/$MP_MCP_REPOSITORY@$digest"
-            promoted=$(aws ecr describe-images --registry-id "${MP_AWS_ECR%%.*}" --repository-name "$MP_MCP_REPOSITORY" --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text)
-            test "$promoted" = "$digest"
-          done
-
-      - name: Prepare Marketplace changeset
-        run: |
-          cp devops/changeset.sh.dst devops/changeset.sh
-          sed -i "s/{RELEASE_VERSION}/${{ needs.publish-mcp.outputs.version }}/g" devops/changeset.sh
-
-      - name: Submit AWS Marketplace changeset
-        run: bash devops/changeset.sh
-
-  marketplace-chat:
-    needs: publish-chat
-    if: ${{ github.event_name == 'push' || inputs.submit_marketplace }}
-    runs-on: ubuntu-latest
-    concurrency:
-      group: agentcore-chat-marketplace
-      cancel-in-progress: false
-    steps:
-      - uses: actions/checkout@v4
-      - uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.MP_AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.MP_AWS_SECRET_ACCESS_KEY }}
-          aws-region: us-east-1
-      - uses: docker/setup-buildx-action@v3
-      - name: Log in to seller ECR
-        run: aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "${{ needs.publish-chat.outputs.registry }}"
-      - name: Submit AgentCore Chat to AWS Marketplace
-        env:
-          CHAT_MARKETPLACE_PRODUCT_ID: ${{ vars.CHAT_MARKETPLACE_PRODUCT_ID || 'prod-csnnyvqmsdz5s' }}
-          CHAT_MARKETPLACE_REPOSITORY: ${{ vars.CHAT_MARKETPLACE_REPOSITORY || '709825985650.dkr.ecr.us-east-1.amazonaws.com/solodev/agentcore-chat' }}
-          RELEASE_VERSION: ${{ needs.publish-chat.outputs.version }}
-          SELLER_REGISTRY: ${{ needs.publish-chat.outputs.registry }}
-        run: bash devops/submit-chat-marketplace.sh
+  # Marketplace publication is paused. Seller ECR, templates and catalog releases remain enabled.
+#   marketplace-mcp:
+#     needs: [publish-mcp, package-zip]
+#     if: ${{ github.event_name == 'push' || inputs.submit_marketplace }}
+#     runs-on: ubuntu-latest
+#     concurrency:
+#       group: openapi-mcp-marketplace
+#       cancel-in-progress: false
+#     steps:
+#       - uses: actions/checkout@v4
+#       - uses: aws-actions/configure-aws-credentials@v4
+#         with:
+#           aws-access-key-id: ${{ secrets.MP_AWS_ACCESS_KEY_ID }}
+#           aws-secret-access-key: ${{ secrets.MP_AWS_SECRET_ACCESS_KEY }}
+#           aws-region: us-east-1
+#       - uses: docker/setup-buildx-action@v3
+#       - name: Log in to seller ECR
+#         run: aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "${{ needs.publish-mcp.outputs.registry }}"
+#       - name: Promote the same images into Marketplace ECR
+#         env:
+#           DIRECT_ECR: ${{ needs.publish-mcp.outputs.registry }}
+#           RELEASE_VERSION: ${{ needs.publish-mcp.outputs.version }}
+#         run: |
+#           aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "$MP_AWS_ECR"
+#           for suffix in "" "-amd64"; do
+#             tag="$RELEASE_VERSION$suffix"
+#             digest=$(aws ecr describe-images --repository-name "$MP_MCP_REPOSITORY" --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text)
+#             docker buildx imagetools create --prefer-index=false --tag "$MP_AWS_ECR/$MP_MCP_REPOSITORY:$tag" "$DIRECT_ECR/$MP_MCP_REPOSITORY@$digest"
+#             promoted=$(aws ecr describe-images --registry-id "${MP_AWS_ECR%%.*}" --repository-name "$MP_MCP_REPOSITORY" --image-ids "imageTag=$tag" --query 'imageDetails[0].imageDigest' --output text)
+#             test "$promoted" = "$digest"
+#           done
+#
+#       - name: Prepare Marketplace changeset
+#         run: |
+#           cp devops/changeset.sh.dst devops/changeset.sh
+#           sed -i "s/{RELEASE_VERSION}/${{ needs.publish-mcp.outputs.version }}/g" devops/changeset.sh
+#
+#       - name: Submit AWS Marketplace changeset
+#         run: bash devops/changeset.sh
+#
+#   marketplace-chat:
+#     needs: publish-chat
+#     if: ${{ github.event_name == 'push' || inputs.submit_marketplace }}
+#     runs-on: ubuntu-latest
+#     concurrency:
+#       group: agentcore-chat-marketplace
+#       cancel-in-progress: false
+#     steps:
+#       - uses: actions/checkout@v4
+#       - uses: aws-actions/configure-aws-credentials@v4
+#         with:
+#           aws-access-key-id: ${{ secrets.MP_AWS_ACCESS_KEY_ID }}
+#           aws-secret-access-key: ${{ secrets.MP_AWS_SECRET_ACCESS_KEY }}
+#           aws-region: us-east-1
+#       - uses: docker/setup-buildx-action@v3
+#       - name: Log in to seller ECR
+#         run: aws ecr get-login-password --region "$AWS_REGION" | docker login --username AWS --password-stdin "${{ needs.publish-chat.outputs.registry }}"
+#       - name: Submit AgentCore Chat to AWS Marketplace
+#         env:
+#           CHAT_MARKETPLACE_PRODUCT_ID: ${{ vars.CHAT_MARKETPLACE_PRODUCT_ID || 'prod-csnnyvqmsdz5s' }}
+#           CHAT_MARKETPLACE_REPOSITORY: ${{ vars.CHAT_MARKETPLACE_REPOSITORY || '709825985650.dkr.ecr.us-east-1.amazonaws.com/solodev/agentcore-chat' }}
+#           RELEASE_VERSION: ${{ needs.publish-chat.outputs.version }}
+#           SELLER_REGISTRY: ${{ needs.publish-chat.outputs.registry }}
+#         run: bash devops/submit-chat-marketplace.sh

@@ -1,6 +1,27 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: OpenAPI MCP for one API on an existing AppHub ECS/Fargate cluster and HTTPS listener.
 Parameters:
+  McpOAuthIssuer:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^https://[^\s?#]+[^/]$'
+    Description: Existing CMS identity provider issuer. Blank preserves the existing authentication.
+  McpOAuthAudience:
+    Type: String
+    Default: ''
+    Description: Unique audience configured for this MCP connection in the identity provider.
+  McpOAuthSubject:
+    Type: String
+    Default: ''
+    Description: Identity-provider subject of the CMS user authorized to connect.
+  McpOAuthScope:
+    Type: String
+    Default: ''
+    Description: Connection-specific identity-provider scope for MCP client consent.
+  CredentialRevision:
+    Type: String
+    Default: initial
+    Description: Change when rotating credentials so ECS reloads the updated secrets.
   CloudImageMcp:
     Type: String
     Description: Version-pinned subscribed Marketplace image URI; use the image supplied by your delivery option.
@@ -72,6 +93,7 @@ Parameters:
     MinValue: 0
     MaxValue: 10
 Conditions:
+  OAuthEnabled: !Not [!Equals [!Ref McpOAuthIssuer, '']]
   HasApiAuth: !Not [!Equals [!Ref ApiAuthSecretArn, '']]
   HasSecretsKey: !Not [!Equals [!Ref SecretsKmsKeyArn, '']]
 Resources:
@@ -140,6 +162,11 @@ Resources:
           PortMappings:
             - ContainerPort: 8000
           Environment:
+            - {Name: MCP_OAUTH_ISSUER, Value: !Ref McpOAuthIssuer}
+            - {Name: MCP_OAUTH_AUDIENCE, Value: !Ref McpOAuthAudience}
+            - {Name: MCP_OAUTH_SUBJECTS, Value: !Ref McpOAuthSubject}
+            - {Name: MCP_OAUTH_SCOPE, Value: !Ref McpOAuthScope}
+            - {Name: MCP_OAUTH_RESOURCE, Value: !Sub 'https://${HostName}/mcp'}
             - {Name: PORT, Value: '8000'}
             - {Name: HOST, Value: '0.0.0.0'}
             - {Name: REQUIRE_AUTH, Value: 'true'}
@@ -195,6 +222,9 @@ Resources:
     Type: AWS::ECS::Service
     DependsOn: ListenerRule
     Properties:
+      ForceNewDeployment:
+        EnableForceNewDeployment: true
+        ForceNewDeploymentNonce: !Ref CredentialRevision
       Cluster: !Ref Cluster
       TaskDefinition: !Ref TaskDefinition
       LaunchType: FARGATE
@@ -212,6 +242,18 @@ Resources:
           ContainerPort: 8000
           TargetGroupArn: !Ref TargetGroup
 Outputs:
+  McpOAuthAudience:
+    Condition: OAuthEnabled
+    Value: !Ref McpOAuthAudience
+  McpOAuthUrl:
+    Condition: OAuthEnabled
+    Value: !Sub 'https://${HostName}/mcp'
+  McpOAuthIssuer:
+    Condition: OAuthEnabled
+    Value: !Ref McpOAuthIssuer
+  McpOAuthScope:
+    Condition: OAuthEnabled
+    Value: !Ref McpOAuthScope
   McpUrl:
     Value: !Sub https://${HostName}/mcp
   HealthUrl:

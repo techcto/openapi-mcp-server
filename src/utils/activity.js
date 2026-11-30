@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { trace } from '@opentelemetry/api';
 
 /** Runtime activity is metadata only: never log bearer tokens, arguments or results. */
 export function activity(event, fields = {}) {
@@ -19,6 +20,12 @@ export function trackRequest(req, res, toolMap, transport) {
   const name = req.body?.params?.name;
   const tool = typeof name === 'string' && typeof toolMap?.has === 'function' && toolMap.has(name) ? name : undefined;
   const fields = { request_id: id, method, tool, transport };
+  const session = req.headers?.['mcp-session-id'] || req.headers?.['x-amzn-bedrock-agentcore-runtime-session-id'];
+  trace.getActiveSpan()?.setAttributes({
+    'rpc.system': 'jsonrpc', 'rpc.method': method,
+    ...(tool ? { 'gen_ai.operation.name': 'execute_tool', 'gen_ai.tool.name': tool } : {}),
+    ...(typeof session === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(session) ? { 'session.id': session } : {}),
+  });
   activity('request', fields);
   res.once('finish', () => activity('response', { ...fields, status: String(res.statusCode), duration_ms: performance.now() - started }));
 }

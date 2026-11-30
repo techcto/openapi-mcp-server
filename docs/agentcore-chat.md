@@ -28,11 +28,11 @@ Seller ECR grants SpaceMade account `317530278439` pull-only access. These priva
 images and the public deployment templates are usable without Marketplace approval.
 The consuming task or runtime role must also permit the corresponding ECR pulls.
 
-The workflow then promotes the same images and submits **both** Marketplace
-products automatically. Submissions are separate jobs, so Marketplace review or a
-submission failure does not block the direct seller artifacts. Manual workflow runs
-can disable `submit_marketplace` for a direct-only release; tag releases always
-submit both products.
+Marketplace promotion and submission jobs for both products are currently
+commented out in the release workflow, along with their manual submission input.
+Tags still publish seller ECR images, deployment artifacts and catalog versions
+for testing. Re-enable the commented jobs when an official Marketplace release
+is wanted.
 
 Chat's direct template is:
 `https://openapi-mcp.s3.us-east-1.amazonaws.com/cloudformation/chat/X.Y.Z/agentcore-chat.yaml`.
@@ -110,9 +110,9 @@ AgentCore Chat is a separate product from OpenAPI MCP:
 
 The workflow defaults to this product and repository. Repository variables
 `CHAT_MARKETPLACE_PRODUCT_ID` and `CHAT_MARKETPLACE_REPOSITORY` may override
-these values. Every release tag promotes the same seller image digest and
-submits the separate AGENT delivery option automatically, alongside the MCP
-product. Submission does not launch a stack.
+these values. When re-enabled, the Marketplace jobs promote the seller image
+digest and submit the separate AGENT delivery option alongside the MCP product.
+Submission does not launch a stack.
 
 ## CMS / Portal integration
 
@@ -143,8 +143,8 @@ Both AgentCore Chat and OpenAPI MCP accept the same network inputs:
 `NetworkMode=VPC`, `VpcId`, `RuntimeSubnets`, optional `CmsSecurityGroupId`, and
 `CmsPort` (443 by default). Portal discovers compatible settings from the owned
 CMS/AppHub CloudFormation stack and preselects them in the AWS launch form.
-The customer still reviews the change set and supplies API authentication in
-secret fields. Credentials never belong in launch URLs.
+Initial installs use CreateStack directly after configuration. Later updates
+use reviewed change sets. CMS API authentication is supplied in secret fields. Credentials never belong in launch URLs.
 
 With `VpcId`, the agent stack creates its own runtime security group. When a CMS
 listener security group is supplied, the agent stack also owns a single ingress

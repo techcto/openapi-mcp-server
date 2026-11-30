@@ -1,10 +1,16 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: Solodev AgentCore Chat. A standalone chat harness and widget API using CMS MCP as live context. No Osirus service or OpenSearch is required.
 Parameters:
+  DeploymentName:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^[a-zA-Z][a-zA-Z0-9-]{2,31}$'
+    Description: Short root stack name for resource names and tags when this template is nested. Leave empty for existing deployments.
   RuntimeName:
     Type: String
-    Default: solodev_chat
-    AllowedPattern: '^[a-zA-Z][a-zA-Z0-9_]{0,47}$'
+    Default: ''
+    Description: Optional runtime name override. Otherwise uses the deployment or standalone stack name with underscores.
+    AllowedPattern: '^$|^[a-zA-Z][a-zA-Z0-9_]{0,47}$'
   ContainerImageUri:
     Type: String
     Default: 951157235292.dkr.ecr.us-east-1.amazonaws.com/solodev/agentcore-chat:{RELEASE_VERSION}
@@ -110,6 +116,8 @@ Rules:
       - Assert: !Equals [!Ref PublicChat, 'false']
         AssertDescription: Autonomous work cannot be enabled on an anonymous public chat deployment.
 Conditions:
+  NamedDeployment: !Not [!Equals [!Ref DeploymentName, '']]
+  NamedRuntime: !Not [!Equals [!Ref RuntimeName, '']]
   CreateRuntimeGroup: !And [!Condition PrivateRuntime, !Not [!Equals [!Ref VpcId, '']]]
   ConnectCmsGroup: !And [!Condition CreateRuntimeGroup, !Not [!Equals [!Ref CmsSecurityGroupId, '']]]
   PrivateRuntime: !Equals [!Ref NetworkMode, VPC]
@@ -118,6 +126,9 @@ Resources:
     Type: AWS::EC2::SecurityGroup
     Condition: CreateRuntimeGroup
     Properties:
+      Tags:
+        - Key: SolodevStack
+          Value: !If [NamedDeployment, !Ref DeploymentName, !Ref AWS::StackName]
       GroupDescription: AgentCore runtime access to CMS and AWS HTTPS services
       VpcId: !Ref VpcId
       SecurityGroupEgress:
@@ -145,6 +156,10 @@ Resources:
   RuntimeRole:
     Type: AWS::IAM::Role
     Properties:
+      Tags:
+        - Key: SolodevStack
+          Value: !If [NamedDeployment, !Ref DeploymentName, !Ref AWS::StackName]
+      RoleName: !If [NamedDeployment, !Sub '${DeploymentName}-${AWS::Region}-runtime', !Ref AWS::NoValue]
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -179,7 +194,9 @@ Resources:
   Runtime:
     Type: AWS::BedrockAgentCore::Runtime
     Properties:
-      AgentRuntimeName: !Ref RuntimeName
+      Tags:
+        SolodevStack: !If [NamedDeployment, !Ref DeploymentName, !Ref AWS::StackName]
+      AgentRuntimeName: !If [NamedRuntime, !Ref RuntimeName, !Join ['_', !Split ['-', !If [NamedDeployment, !Ref DeploymentName, !Ref AWS::StackName]]]]
       AgentRuntimeArtifact:
         ContainerConfiguration: {ContainerUri: !Ref ContainerImageUri}
       RoleArn: !GetAtt RuntimeRole.Arn
@@ -194,7 +211,7 @@ Resources:
       LifecycleConfiguration: {IdleRuntimeSessionTimeout: 3600, MaxLifetime: 14400}
       EnvironmentVariables:
         AGENT_NAME: !Ref AgentName
-        OTEL_SERVICE_NAME: !Sub '${RuntimeName}.DEFAULT'
+        OTEL_SERVICE_NAME: !Join ['', [!If [NamedRuntime, !Ref RuntimeName, !Join ['_', !Split ['-', !If [NamedDeployment, !Ref DeploymentName, !Ref AWS::StackName]]]], '.DEFAULT']]
         OTEL_RESOURCE_ATTRIBUTES: 'service.version={RELEASE_VERSION}'
         MODEL_ID: !Ref ModelId
         MCP_URL: !Ref McpUrl
@@ -204,11 +221,19 @@ Resources:
   SessionSecret:
     Type: AWS::SecretsManager::Secret
     Properties:
+      Tags:
+        - Key: SolodevStack
+          Value: !If [NamedDeployment, !Ref DeploymentName, !Ref AWS::StackName]
+      Name: !If [NamedDeployment, !Sub '${DeploymentName}/session', !Ref AWS::NoValue]
       Description: Private signing key for this Chat harness's bounded widget sessions.
       GenerateSecretString: {PasswordLength: 64, ExcludePunctuation: true}
   GatewayRole:
     Type: AWS::IAM::Role
     Properties:
+      Tags:
+        - Key: SolodevStack
+          Value: !If [NamedDeployment, !Ref DeploymentName, !Ref AWS::StackName]
+      RoleName: !If [NamedDeployment, !Sub '${DeploymentName}-${AWS::Region}-gateway', !Ref AWS::NoValue]
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement: [{Effect: Allow, Principal: {Service: lambda.amazonaws.com}, Action: sts:AssumeRole}]
@@ -227,6 +252,10 @@ Resources:
   Gateway:
     Type: AWS::Lambda::Function
     Properties:
+      Tags:
+        - Key: SolodevStack
+          Value: !If [NamedDeployment, !Ref DeploymentName, !Ref AWS::StackName]
+      FunctionName: !If [NamedDeployment, !Sub '${DeploymentName}-api', !Ref AWS::NoValue]
       Runtime: nodejs22.x
       Handler: gateway.handler
       Role: !GetAtt GatewayRole.Arn
@@ -246,7 +275,9 @@ Resources:
   ChatApi:
     Type: AWS::ApiGatewayV2::Api
     Properties:
-      Name: !Sub '${AWS::StackName}-chat'
+      Tags:
+        SolodevStack: !If [NamedDeployment, !Ref DeploymentName, !Ref AWS::StackName]
+      Name: !If [NamedDeployment, !Sub '${DeploymentName}-api', !Sub '${AWS::StackName}-chat']
       ProtocolType: HTTP
   ChatIntegration:
     Type: AWS::ApiGatewayV2::Integration
@@ -265,6 +296,8 @@ Resources:
   ChatStage:
     Type: AWS::ApiGatewayV2::Stage
     Properties:
+      Tags:
+        SolodevStack: !If [NamedDeployment, !Ref DeploymentName, !Ref AWS::StackName]
       ApiId: !Ref ChatApi
       StageName: '$default'
       AutoDeploy: true

@@ -13,6 +13,7 @@ import { CONFIG } from "./config/config.js";
 import { filterValidTools, getToolCount } from "./utils/toolUtils.js";
 import { logger } from "./utils/logger.js";
 import { fetchServerInstructions } from "./utils/fetchInstructions.js";
+import { registerAgent } from './tools/registerAgent.js';
 
 import { createCmsPolicyReader, cmsPolicyMiddleware } from './utils/cmsToolPolicy.js';
 
@@ -69,6 +70,7 @@ try {
 
   // Filter out non-tool objects (ones without handlers)
   const validToolMap = filterValidTools(toolMap);
+  registerAgent(mcpServer, validToolMap, serverInstructions);
 
   // Setup routes
   setupSSE(app, validToolMap);

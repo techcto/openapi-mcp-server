@@ -33,9 +33,14 @@
     "rest"
   ],
   "dependencies": {
+    "@aws-sdk/client-bedrock-runtime": "3.1075.0",
+    "@aws/aws-distro-opentelemetry-node-autoinstrumentation": "0.15.0",
     "@modelcontextprotocol/sdk": "^1.15.1",
+    "@opentelemetry/api": "1.9.1",
+    "@opentelemetry/instrumentation": "0.219.0",
     "cors": "^2.8.5",
     "express": "^4.22.3",
+    "jose": "^6.2.17",
     "js-yaml": "^4.1.0",
     "morgan": "^1.10.0",
     "node-fetch": "^3.3.2",
@@ -54,5 +59,11 @@
   "bugs": {
     "url": "https://github.com/your-username/openapi-mcp-server/issues"
   },
-  "homepage": "https://github.com/your-username/openapi-mcp-server#readme"
+  "homepage": "https://github.com/your-username/openapi-mcp-server#readme",
+  "overrides": {
+    "@opentelemetry/auto-instrumentations-node": "0.80.0",
+    "@opentelemetry/sdk-node": "0.222.0",
+    "minimatch": "11.0.9",
+    "glob": "14.0.6"
+  }
 }
