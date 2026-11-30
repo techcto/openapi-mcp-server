@@ -53,7 +53,7 @@ DETAILS_JSON='{
                   "MCP_SERVER"
                ],
                "Description": "Deploy OpenAPI MCP as a container image on Amazon Bedrock AgentCore Runtime",
-               "UsageInstructions": "OpenAPI MCP quick start: subscribe, launch the ARM64 AgentCore runtime, configure the target API and verify MCP tools. https://github.com/techcto/openapi-mcp-server/blob/main/docs/marketplace-quickstart.md#agentcore",
+               "UsageInstructions": "OpenAPI MCP quick start: subscribe, launch the ARM64 AgentCore runtime, configure the target API and verify MCP tools. https://www.solodev.com/platform/ai/agentcore-mcp.stml#agentcore",
                "EnvironmentVariables": [
                   {
                      "Name": "OPENAPI_URL",
@@ -92,7 +92,7 @@ DETAILS_JSON='{
                   "ECS"
                ],
                "Description": "Run OpenAPI MCP as a private ECS/Fargate service inside the customer AWS VPC",
-               "UsageInstructions": "OpenAPI MCP quick start for Private ECS/Fargate: configure the VPC, API, MCP token and private endpoint. https://github.com/techcto/openapi-mcp-server/blob/main/docs/marketplace-quickstart.md#private-ecsfargate"
+               "UsageInstructions": "OpenAPI MCP quick start for Private ECS/Fargate: configure the VPC, API, MCP token and private endpoint. https://www.solodev.com/platform/ai/agentcore-mcp.stml#private-ecsfargate"
             }
          }
       },
@@ -113,7 +113,7 @@ DETAILS_JSON='{
                   "ECS"
                ],
                "Description": "Deploy a separate OpenAPI MCP configuration for one CMS/API on Existing AppHub ECS/Fargate",
-               "UsageInstructions": "OpenAPI MCP quick start: use the subscribed image and matching architecture, then configure and verify the MCP service. https://github.com/techcto/openapi-mcp-server/blob/main/docs/marketplace-quickstart.md#existing-apphub-ecsfargate"
+               "UsageInstructions": "OpenAPI MCP quick start: use the subscribed image and matching architecture, then configure and verify the MCP service. https://www.solodev.com/platform/ai/agentcore-mcp.stml#existing-apphub-ecsfargate"
             }
          }
       },
@@ -134,7 +134,7 @@ DETAILS_JSON='{
                   "EKS"
                ],
                "Description": "Deploy a separate OpenAPI MCP configuration for one CMS/API on Amazon EKS",
-               "UsageInstructions": "OpenAPI MCP quick start: use the subscribed image and matching architecture, then configure and verify the MCP service. https://github.com/techcto/openapi-mcp-server/blob/main/docs/marketplace-quickstart.md#amazon-eks"
+               "UsageInstructions": "OpenAPI MCP quick start: use the subscribed image and matching architecture, then configure and verify the MCP service. https://www.solodev.com/platform/ai/agentcore-mcp.stml#amazon-eks"
             }
          }
       }
