@@ -10,6 +10,23 @@ Metadata:
       - Label: {default: Selected CMS connection}
         Parameters: [CmsBaseUrl, CmsApiToken, McpBearerToken, AllowedTools]
 Parameters:
+  McpOAuthIssuer:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^https://[^\s?#]+[^/]$'
+    Description: Existing CMS identity provider issuer. Blank preserves the existing authentication.
+  McpOAuthAudience:
+    Type: String
+    Default: ''
+    Description: Unique audience configured for this MCP connection in the identity provider.
+  McpOAuthSubject:
+    Type: String
+    Default: ''
+    Description: Identity-provider subject of the CMS user authorized to connect.
+  McpOAuthScope:
+    Type: String
+    Default: ''
+    Description: Connection-specific identity-provider scope for MCP client consent.
   VpcId: {Type: 'AWS::EC2::VPC::Id'}
   Cluster: {Type: String, MinLength: 1}
   ListenerArn:
@@ -51,6 +68,8 @@ Parameters:
     Type: String
     Default: initial
     Description: Change when rotating credentials so ECS reloads the updated secrets.
+Conditions:
+  OAuthEnabled: !Not [!Equals [!Ref McpOAuthIssuer, '']]
 Resources:
   CmsApiCredential:
     Type: AWS::SecretsManager::Secret
@@ -67,6 +86,10 @@ Resources:
     Properties:
       TemplateURL: https://openapi-mcp.s3.us-east-1.amazonaws.com/cloudformation/{RELEASE_VERSION}/apphub-ecs.yaml
       Parameters:
+        McpOAuthIssuer: !Ref McpOAuthIssuer
+        McpOAuthAudience: !Ref McpOAuthAudience
+        McpOAuthSubject: !Ref McpOAuthSubject
+        McpOAuthScope: !Ref McpOAuthScope
         CloudImageMcp: !Ref CloudImageMcp
         CpuArchitecture: !Ref CpuArchitecture
         Cluster: !Ref Cluster
@@ -86,6 +109,18 @@ Resources:
         DesiredCount: !Ref DesiredCount
         CredentialRevision: !Ref CredentialRevision
 Outputs:
+  McpOAuthAudience:
+    Condition: OAuthEnabled
+    Value: !Ref McpOAuthAudience
+  McpOAuthUrl:
+    Condition: OAuthEnabled
+    Value: !GetAtt Runtime.Outputs.McpOAuthUrl
+  McpOAuthIssuer:
+    Condition: OAuthEnabled
+    Value: !Ref McpOAuthIssuer
+  McpOAuthScope:
+    Condition: OAuthEnabled
+    Value: !Ref McpOAuthScope
   McpUrl: {Value: !GetAtt Runtime.Outputs.McpUrl}
   HealthUrl: {Value: !GetAtt Runtime.Outputs.HealthUrl}
   ServiceArn: {Value: !GetAtt Runtime.Outputs.ServiceArn}

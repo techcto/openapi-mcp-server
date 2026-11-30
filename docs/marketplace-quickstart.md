@@ -227,3 +227,44 @@ new draft page in a test website. Keep publication as an explicit separate actio
 The older CMS-repository Python agent is retired for new installations. Existing
 stacks are not automatically deleted; verify the consolidated installation before
 removing an old stack.
+
+## Connect ChatGPT, Codex or Claude with CMS sign-in
+
+Portal launches configure the selected CMS identity provider and the initiating
+administrator's identity automatically. The CMS API key stays server-side.
+
+For an independent installation, configure `McpOAuthIssuer`, a unique
+`McpOAuthAudience`, `McpOAuthSubject` (the permitted user's identity-provider
+subject), and `McpOAuthScope`. Configure that scope at your identity provider to
+issue the audience for this installation, with authorization-code/PKCE sign-in
+and client registration enabled for the clients you intend to use.
+
+For AgentCore, these settings create a native AgentCore Gateway. Its OAuth
+endpoint calls the same IAM-protected runtime; CMS Jobs and AWS clients keep
+using `RuntimeArn`. No new MCP installation or custom signing proxy is needed.
+The stack owns the gateway, target and scoped execution role. Gateway operations
+are billed by AWS. Leave the container's optional `McpAuthToken` blank when using
+this gateway; IAM protects its runtime connection.
+
+After deployment, copy **McpOAuthUrl**, not the runtime ARN, into your client:
+
+- **ChatGPT:** Settings → Apps → create a custom MCP app, paste the URL, choose
+  OAuth, then connect and sign in. Developer mode and workspace permissions must
+  allow custom apps.
+- **Codex:** `codex mcp add cms --url 'YOUR_MCP_OAUTH_URL'`, then
+  `codex mcp login cms`.
+- **Claude:** Settings → Connectors → add a custom connector, paste the URL and
+  connect. In Claude Code, use
+  `claude mcp add --transport http cms 'YOUR_MCP_OAUTH_URL'`, then `/mcp` to sign in.
+
+Start by asking the client to list websites. Then ask it to create a draft page,
+review the result in CMS, and publish when ready. Tools retain the saved CMS
+user's permissions and the connection's enabled-tool policy. Signing in with
+another user does not grant access to this connection.
+
+Existing deployments retain their authentication until updated. The new gateway
+also requires the current Cloud integration role's gateway lifecycle permissions.
+
+References: [OpenAI MCP authentication](https://developers.openai.com/plugins/build/auth),
+[Keycloak MCP setup](https://www.keycloak.org/securing-apps/mcp-authz-server),
+[AgentCore Gateway authorization](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-inbound-auth.html).

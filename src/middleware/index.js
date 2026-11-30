@@ -1,3 +1,4 @@
+import { oauth, setupOAuthMetadata } from './oauth.js';
 import morgan from "morgan";
 import cors from "cors";
 import express from "express";
@@ -97,13 +98,14 @@ const extractRequestToken = (req) => {
 };
 
 export const authenticateRequest = async (req, res, next) => {
-  if (!CONFIG.auth.requireAuth) {
+  if (!CONFIG.auth.requireAuth && !oauth) {
     return next();
   }
 
   const token = extractRequestToken(req);
 
   if (!token) {
+    oauth?.challenge(res);
     return res.status(401).json({
       error: {
         code: -32001,
@@ -124,6 +126,11 @@ export const authenticateRequest = async (req, res, next) => {
       req.mcpAuthArn = callerArn;
       return next();
     }
+  }
+
+  if (oauth) {
+    try { req.mcpAuthSubject = await oauth.verify(token); return next(); }
+    catch { oauth.challenge(res); return res.status(401).json({ error: { code: -32001, message: 'Sign in to this MCP connection' } }); }
   }
 
   return res.status(403).json({
@@ -183,6 +190,7 @@ export const setupMiddleware = (app) => {
   
   // Infrastructure probes expose liveness only; all application routes require authentication.
   setupHealth(app);
+  setupOAuthMetadata(app);
 
   // Custom middleware
   app.use(authenticateRequest);

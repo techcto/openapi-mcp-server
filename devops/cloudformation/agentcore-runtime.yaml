@@ -32,6 +32,23 @@ Metadata:
       AllowedTools:       { default: Allowed Tools (comma-separated) }
 
 Parameters:
+  McpOAuthIssuer:
+    Type: String
+    Default: ''
+    AllowedPattern: '^$|^https://[^\s?#]+[^/]$'
+    Description: Existing CMS identity provider issuer. Blank preserves the existing authentication.
+  McpOAuthAudience:
+    Type: String
+    Default: ''
+    Description: Unique audience configured for this MCP connection in the identity provider.
+  McpOAuthSubject:
+    Type: String
+    Default: ''
+    Description: Identity-provider subject of the CMS user authorized to connect.
+  McpOAuthScope:
+    Type: String
+    Default: ''
+    Description: Connection-specific identity-provider scope for MCP client consent.
 
   EnableAgentMode:
     Type: String
@@ -119,6 +136,13 @@ Parameters:
       blank to expose every tool generated from the OpenAPI spec.
 
 Rules:
+  OAuthConfigured:
+    RuleCondition: !Not [!Equals [!Ref McpOAuthIssuer, '']]
+    Assertions:
+      - Assert: !And [!Not [!Equals [!Ref McpOAuthAudience, '']], !Not [!Equals [!Ref McpOAuthSubject, '']], !Not [!Equals [!Ref McpOAuthScope, '']]]
+        AssertDescription: OAuth requires this connection's audience, scope and authorized user.
+      - Assert: !Equals [!Ref McpAuthToken, '']
+        AssertDescription: The OAuth gateway uses IAM to reach the runtime. Leave the optional container bearer token blank.
   CmsIngressRequiresVpc:
     RuleCondition: !Not [!Equals [!Ref CmsSecurityGroupId, '']]
     Assertions:
@@ -132,6 +156,7 @@ Rules:
       - Assert: !Or [!Not [!Equals [!Ref VpcId, '']], !Not [!Contains [!Ref RuntimeSecurityGroups, '']]]
         AssertDescription: VPC mode requires a CMS VPC ID or existing runtime security groups.
 Conditions:
+  OAuthEnabled: !Not [!Equals [!Ref McpOAuthIssuer, '']]
   AgentModeEnabled: !Equals [!Ref EnableAgentMode, 'true']
   PrivateRuntime: !Equals [!Ref NetworkMode, VPC]
   CreateRuntimeGroup: !And [!Condition PrivateRuntime, !Not [!Equals [!Ref VpcId, '']]]
@@ -289,7 +314,80 @@ Resources:
         MCP_ALLOWED_TOOLS: !If [HasAllowedTools, !Ref AllowedTools, !Ref 'AWS::NoValue']
         REQUIRE_AUTH: !If [HasMcpAuthToken, 'true', 'false']
 
+  McpGatewayRole:
+    Type: AWS::IAM::Role
+    Condition: OAuthEnabled
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: bedrock-agentcore.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals: {aws:SourceAccount: !Ref 'AWS::AccountId'}
+              ArnLike:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:gateway/*'
+      Tags:
+        - {Key: SolodevStack, Value: !Ref 'AWS::StackName'}
+      Policies:
+        - PolicyName: InvokeMcpRuntime
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: bedrock-agentcore:InvokeAgentRuntime
+                Resource:
+                  - !GetAtt AgentCoreRuntime.AgentRuntimeArn
+                  - !Sub '${AgentCoreRuntime.AgentRuntimeArn}/runtime-endpoint/*'
+  McpGateway:
+    Type: AWS::BedrockAgentCore::Gateway
+    Condition: OAuthEnabled
+    Properties:
+      Name: !Sub '${AWS::StackName}-connect'
+      RoleArn: !GetAtt McpGatewayRole.Arn
+      ProtocolType: MCP
+      AuthorizerType: CUSTOM_JWT
+      AuthorizerConfiguration:
+        CustomJWTAuthorizer:
+          DiscoveryUrl: !Sub '${McpOAuthIssuer}/.well-known/openid-configuration'
+          AllowedAudience: [!Ref McpOAuthAudience]
+          AllowedScopes: [!Ref McpOAuthScope]
+          CustomClaims:
+            - InboundTokenClaimName: sub
+              InboundTokenClaimValueType: STRING
+              AuthorizingClaimMatchValue:
+                ClaimMatchOperator: EQUALS
+                ClaimMatchValue: {MatchValueString: !Ref McpOAuthSubject}
+      Tags: {SolodevStack: !Ref 'AWS::StackName'}
+  McpGatewayTarget:
+    Type: AWS::BedrockAgentCore::GatewayTarget
+    Condition: OAuthEnabled
+    Properties:
+      GatewayIdentifier: !GetAtt McpGateway.GatewayId
+      Name: cms
+      CredentialProviderConfigurations:
+        - CredentialProviderType: GATEWAY_IAM_ROLE
+          CredentialProvider:
+            IamCredentialProvider: {Service: bedrock-agentcore, Region: !Ref 'AWS::Region'}
+      TargetConfiguration:
+        Mcp:
+          McpServer:
+            Endpoint: !Sub 'https://bedrock-agentcore.${AWS::Region}.amazonaws.com/runtimes/arn%3A${AWS::Partition}%3Abedrock-agentcore%3A${AWS::Region}%3A${AWS::AccountId}%3Aruntime%2F${AgentCoreRuntime.AgentRuntimeId}/invocations?qualifier=DEFAULT'
+            ListingMode: DYNAMIC
 Outputs:
+  McpOAuthAudience:
+    Condition: OAuthEnabled
+    Value: !Ref McpOAuthAudience
+  McpOAuthUrl:
+    Condition: OAuthEnabled
+    Value: !GetAtt McpGateway.GatewayUrl
+  McpOAuthIssuer:
+    Condition: OAuthEnabled
+    Value: !Ref McpOAuthIssuer
+  McpOAuthScope:
+    Condition: OAuthEnabled
+    Value: !Ref McpOAuthScope
   AgentModeEnabled:
     Value: !Ref EnableAgentMode
     Description: Whether this MCP runtime exposes the backend run-agent tool.
