@@ -89,9 +89,10 @@ See [stack management](docs/stack-management.md) for the complete `.env` setup a
 initial parameter examples. Use a release that is published and accessible to
 your account.
 
-Every release tag builds both products and submits them to Marketplace. Approved
-accounts can also use the private seller ECR distribution shared with SpaceMade;
-image publication and Marketplace approval are separate steps.
+Every release tag builds both products and publishes seller ECR images, deployment
+artifacts and catalog versions. AWS Marketplace promotion and submission jobs are
+currently commented out. Approved accounts can test the private seller ECR
+distribution shared with SpaceMade without waiting for a Marketplace release.
 
 ## MCP runtime reference
 
