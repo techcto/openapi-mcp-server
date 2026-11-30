@@ -95,6 +95,6 @@ export async function handler(event) {
     const answer = JSON.parse(Buffer.concat(chunks).toString('utf8'));
     if (typeof answer.text !== 'string') throw new Error('Invalid response.');
     const chatId = signSession(id, subject, key);
-    return respond(200, { chat: { id: chatId, name: 'Chat', updated_at: new Date().toISOString() }, message: { id: randomUUID(), role: 'assistant', content: answer.text, chat_id: chatId, model_slug: 'agentcore' } });
+    return respond(200, { chat: { id: chatId, name: 'Chat', updated_at: new Date().toISOString() }, message: { id: randomUUID(), role: 'assistant', content: answer.text, chat_id: chatId, model_slug: 'agentcore', metadata: { ragSources: answer.sources || [] } } });
   } catch { return respond(502, { error: 'The agent could not complete this request. Please start a new conversation or retry.' }); }
 }
