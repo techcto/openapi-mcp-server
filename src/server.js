@@ -50,13 +50,8 @@ try {
   const toolConfig = registrationResult.config || {};
 
   // Then register the HTTP action tools
-  try {
-    toolMap = await registerActions(mcpServer, loadSchema, toolMap, toolConfig);
-    logger.info("✅ HTTP actions registered successfully");
-  } catch (error) {
-    logger.error("❌ Failed to register HTTP actions", { error: error.message });
-    logger.info("💡 Continuing with schema tools only");
-  }
+  toolMap = await registerActions(mcpServer, loadSchema, toolMap, toolConfig);
+  logger.info("✅ HTTP actions registered successfully");
 
   // Debug: Log the toolMap contents
   logger.debug("🔍 ToolMap debug info", {

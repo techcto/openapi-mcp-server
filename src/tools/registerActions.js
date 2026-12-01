@@ -286,10 +286,7 @@ export async function registerActions(server, loadSchema, toolMap = new Map(), c
     openApiDoc = await loadSchema(defaultConfig.openapiSchemaPath);
     console.log(`✅ Successfully loaded OpenAPI schema for actions`);
   } catch (error) {
-    console.error(`❌ Failed to load OpenAPI schema for actions`);
-    console.error('Error:', error.message);
-    console.log('💡 Skipping action registration - only schema tools will be available');
-    return toolMap;
+    throw new Error(`CMS/API tool discovery failed${error.status ? ` (HTTP ${error.status})` : ''}. Check the OpenAPI endpoint and its credential.`, { cause: error });
   }
 
   // Extract base URL from OpenAPI spec servers section or config

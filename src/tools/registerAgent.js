@@ -14,6 +14,11 @@ export function registerAgent(server, toolMap, instructions = '') {
     schema: z.object({ prompt: z.string().min(1).max(8000), read_only: z.boolean().default(true), activated: z.boolean().default(false) }),
     handler: async ({ prompt, read_only, activated }) => {
       const { BedrockRuntimeClient, ConverseCommand } = await import('@aws-sdk/client-bedrock-runtime');
+      const availableTools = getToolsArray(toolMap).filter(t => !/(?:^run-agent$|agent[-_]?runs?|automation)/i.test(t.name)
+        && (!read_only && activated || /^(read|search|list|get)[-_]/.test(t.name)));
+      if (!availableTools.length) {
+        return { isError: true, content: [{ type: 'text', text: 'No approved API tools are available for this request. Check the CMS connection, API credential and permitted tools.' }] };
+      }
       const client = new BedrockRuntimeClient({ maxAttempts: 2 });
       const mcp = {
         allowWrites: false,
