@@ -364,7 +364,7 @@ Resources:
     Type: AWS::BedrockAgentCore::GatewayTarget
     Condition: OAuthEnabled
     Properties:
-      GatewayIdentifier: !GetAtt McpGateway.GatewayId
+      GatewayIdentifier: !Ref McpGateway
       Name: cms
       CredentialProviderConfigurations:
         - CredentialProviderType: GATEWAY_IAM_ROLE
