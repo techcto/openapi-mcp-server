@@ -6,7 +6,7 @@ import { logger } from "./logger.js";
 // composition contract, module ids, etc. That guidance previously only reached an
 // agent with direct repo access to AGENTS.md; this surfaces it through the MCP
 // protocol's own `instructions` field instead, so any client sees it automatically.
-export async function fetchServerInstructions(openapiSchemaUrl) {
+export async function fetchServerInstructions(openapiSchemaUrl, token = '') {
   if (!openapiSchemaUrl) {
     return undefined;
   }
@@ -23,7 +23,7 @@ export async function fetchServerInstructions(openapiSchemaUrl) {
 
   try {
     const response = await fetch(infoUrl, {
-      headers: { Accept: "application/json" },
+      headers: { Accept: "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       signal: AbortSignal.timeout(8000),
     });
     if (!response.ok) {

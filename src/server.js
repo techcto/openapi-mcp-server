@@ -21,10 +21,10 @@ const app = express();
 
 // Setup middleware
 setupMiddleware(app);
-app.use(cmsPolicyMiddleware(createCmsPolicyReader({ url: process.env.CMS_MCP_POLICY_URL || '' })));
+app.use(cmsPolicyMiddleware(createCmsPolicyReader({ url: process.env.CMS_MCP_POLICY_URL || '', token: CONFIG.openapi.bearerToken })));
 
 // Initialize MCP server
-const serverInstructions = await fetchServerInstructions(CONFIG.openapi.schemaPath);
+const serverInstructions = await fetchServerInstructions(CONFIG.openapi.schemaPath, CONFIG.openapi.bearerToken);
 if (serverInstructions) {
   logger.info("📜 Loaded server instructions from CMS /mcp/info");
 }

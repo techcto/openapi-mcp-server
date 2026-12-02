@@ -8,8 +8,8 @@ export const cmsAllowsTool = name => {
   return !policy || (policy.enabled && policy.tools.has(name));
 };
 
-// Each service has one configured CMS. Cache only its public policy, never credentials.
-export function createCmsPolicyReader({ url = '', fetcher = fetch, now = Date.now, ttl = 15000 } = {}) {
+// Each service has one configured CMS. Read the policy for its configured CMS credential.
+export function createCmsPolicyReader({ url = '', token = '', fetcher = fetch, now = Date.now, ttl = 15000 } = {}) {
   if (!url) return async () => null;
   const parsed = new URL(url);
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search || parsed.hash || parsed.pathname !== '/mcp/info') throw new Error('Invalid CMS policy URL');
@@ -20,7 +20,7 @@ export function createCmsPolicyReader({ url = '', fetcher = fetch, now = Date.no
     pending = (async () => {
       let policy = { enabled: false, tools: new Set() };
       try {
-        const response = await fetcher(url, { redirect: 'error', signal: AbortSignal.timeout(5000), headers: { Accept: 'application/json' } });
+        const response = await fetcher(url, { redirect: 'error', signal: AbortSignal.timeout(5000), headers: { Accept: 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) } });
         if (!response.ok) throw new Error('CMS policy unavailable');
         const text = await response.text();
         if (text.length > 262144) throw new Error('CMS policy too large');
