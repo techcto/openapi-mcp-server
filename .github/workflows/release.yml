@@ -140,7 +140,15 @@ jobs:
         run: npm ci --omit=dev
 
       - name: Build release archive
-        run: zip -q -r openapi-mcp.zip package.json package-lock.json src node_modules
+        run: zip -q -r openapi-mcp.zip package.json package-lock.json src node_modules products/chat/*.mjs
+
+      - name: Validate extracted production archive
+        run: |
+          stage=$(mktemp -d)
+          trap 'rm -rf "$stage"' EXIT
+          unzip -q openapi-mcp.zip -d "$stage"
+          cd "$stage"
+          node --input-type=module -e "await import('./src/tools/registerAgent.js')"
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
